@@ -440,6 +440,13 @@
   font-size: 0.8rem;
 }
 
+@media (max-width: 899px) {
+  .coach-recruitment-ui .coach-invitation-form,
+  .coach-recruitment-ui .coach-invitation-receipt {
+    padding-top: 2rem;
+  }
+}
+
 .coach-recruitment-ui .coach-gate-help {
   margin: 1.15rem 0 0 !important;
   color: #7b8284 !important;
