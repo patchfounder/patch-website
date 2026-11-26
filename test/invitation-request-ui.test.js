@@ -41,7 +41,7 @@ test('signed-out candidates can open the request form without entering a code, i
   }
 });
 
-test('request form sends only name/email/reference and shows the actual successful receipt', async () => {
+test('request form sends the review details/reference and shows the actual successful receipt', async () => {
   let sent;
   const page = harness({ requestForm: true, fetch: async (url, options) => {
     sent = { url, body: JSON.parse(options.body) };
@@ -50,9 +50,10 @@ test('request form sends only name/email/reference and shows the actual successf
   } });
   let tree = page.render();
   nodes(tree, n => n.props.name === 'fullName')[0].props.onChange({ target: { value: 'Synthetic Candidate' } });
+  nodes(tree, n => n.props.name === 'linkedinUrl')[0].props.onChange({ target: { value: 'https://www.linkedin.com/in/synthetic-candidate/' } });
   nodes(tree, n => n.props.name === 'email')[0].props.onChange({ target: { value: 'candidate@example.com' } });
   tree = page.render(); await tree.props.onSubmit({ preventDefault() {} }); tree = page.render();
-  assert.deepEqual(Object.keys(sent.body).sort(), ['email', 'fullName', 'requestId']);
+  assert.deepEqual(Object.keys(sent.body).sort(), ['email', 'fullName', 'linkedinUrl', 'requestId']);
   assert.equal(sent.url, '/api/recruitment/invitation-requests');
   assert.match(text(tree), /Request received/); assert.match(text(tree), /Recruitment has received your request/);
   assert.equal(nodes(tree, n => n.type === 'input').length, 0);
@@ -63,6 +64,7 @@ test('closed-state form clearly registers next-intake interest and failed sends 
     json: async () => ({ ok: false, message: 'Notification not confirmed.' }) }) });
   let tree = page.render(); assert.match(text(tree), /next intake/); assert.match(text(tree), /Register interest/);
   nodes(tree, n => n.props.name === 'fullName')[0].props.onChange({ target: { value: 'Synthetic Candidate' } });
+  nodes(tree, n => n.props.name === 'linkedinUrl')[0].props.onChange({ target: { value: 'https://www.linkedin.com/in/synthetic-candidate/' } });
   nodes(tree, n => n.props.name === 'email')[0].props.onChange({ target: { value: 'candidate@example.com' } });
   tree = page.render(); await tree.props.onSubmit({ preventDefault() {} }); tree = page.render();
   assert.doesNotMatch(text(tree), /Request received/); assert.match(text(tree), /Notification not confirmed/);

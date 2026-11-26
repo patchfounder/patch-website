@@ -36,7 +36,7 @@ async function fixture(t, { open = true, configured = true, uncertain = false } 
     restart() { intake.close(); intake = createInvitationRequests(options); return intake; },
   };
 }
-const request = () => ({ requestId: randomUUID(), fullName: 'Synthetic Candidate', email: 'candidate@example.com' });
+const request = () => ({ requestId: randomUUID(), fullName: 'Synthetic Candidate', email: 'candidate@example.com', linkedinUrl: 'https://www.linkedin.com/in/synthetic-candidate/' });
 
 test('production runtime mounts signed-out intake without unlocking the existing application path', async t => {
   const root = mkdtempSync(path.join(tmpdir(), 'patch-invitation-runtime-'));
@@ -65,6 +65,8 @@ test('signed-out request notifies only Recruitment, returns a receipt, and prese
   assert.match(res.headers.get('cache-control'), /no-store/);
   assert.deepEqual(f.deliveries[0].payload.to, ['patrick@patch.app']);
   assert.equal(f.deliveries[0].payload.replyTo, input.email);
+  assert.ok(f.deliveries[0].payload.text.includes(`LinkedIn profile: ${input.linkedinUrl}`));
+  assert.match(f.deliveries[0].payload.text, /If approved, reply to the candidate/);
   assert.match(f.deliveries[0].payload.text, /No invitation code has been issued or disclosed/);
   assert.doesNotMatch(JSON.stringify(body), /password|bearer|provider|candidate@example/);
   const db = new DatabaseSync(f.databasePath);
@@ -109,6 +111,17 @@ test('origin, content type, size, strict fields and email-header injection are r
     assert.equal((await f.post(invalid)).res.status, 400);
   }
   assert.equal(f.deliveries.length, 0);
+});
+
+test('LinkedIn validation rejects other sites and credentials, and normalizes copied public profile URLs without fetching them', async t => {
+  const f = await fixture(t);
+  for (const linkedinUrl of ['https://example.com/in/candidate', 'javascript:alert(1)', 'https://linkedin.com@evil.example/in/candidate', 'https://www.linkedin.com/company/patch/', 'https://name:secret@linkedin.com/in/candidate/']) {
+    assert.equal((await f.post({ ...request(), linkedinUrl })).res.status, 400);
+  }
+  const accepted = await f.post({ ...request(), linkedinUrl: 'www.linkedin.com/in/synthetic-candidate/?tracking=remove#fragment' });
+  assert.equal(accepted.res.status, 201);
+  assert.match(f.deliveries[0].payload.text, /LinkedIn profile: https:\/\/www.linkedin.com\/in\/synthetic-candidate\/\n/);
+  assert.doesNotMatch(f.deliveries[0].payload.text, /tracking=remove|#fragment/);
 });
 
 test('missing email configuration fails closed and request rate is bounded', async t => {

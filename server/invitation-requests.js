@@ -8,6 +8,18 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
 const fail = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 const noStore = res => res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
 
+function linkedinProfile(value) {
+  if (typeof value !== 'string' || value.length > 500) return '';
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(value.trim()) ? value.trim() : `https://${value.trim()}`);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port
+      || !/^(?:www\.|[a-z]{2,3}\.)?linkedin\.com$/i.test(url.hostname) || !/^\/in\/[^/]+\/?$/.test(url.pathname)) return '';
+    // Keep only the public profile destination, without copied tracking queries.
+    url.protocol = 'https:'; url.search = ''; url.hash = '';
+    return url.href;
+  } catch { return ''; }
+}
+
 function address(req, env) {
   const peer = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
   const [first, second] = peer.split('.').map(Number);
@@ -36,7 +48,7 @@ export function createInvitationRequests({ env = process.env, databasePath, serv
     db.exec(`PRAGMA busy_timeout = 5000;
       CREATE TABLE IF NOT EXISTS recruitment_invitation_requests (
         request_id TEXT PRIMARY KEY, digest TEXT NOT NULL, full_name TEXT NOT NULL,
-        email TEXT NOT NULL, created_at TEXT NOT NULL, intake TEXT NOT NULL,
+        email TEXT NOT NULL, linkedin_url TEXT NOT NULL, created_at TEXT NOT NULL, intake TEXT NOT NULL,
         notification_status TEXT NOT NULL, provider_id TEXT
       ) STRICT;`);
     for (const file of [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]) {
@@ -60,12 +72,13 @@ export function createInvitationRequests({ env = process.env, databasePath, serv
     const requestId = body?.requestId;
     const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : '';
     const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const linkedinUrl = linkedinProfile(body?.linkedinUrl);
     if (!ID.test(requestId || '') || fullName.length < 2 || fullName.length > 120 || /[\x00-\x1f\x7f]/.test(fullName)
       || email.length > 254 || !/^[^<>(),;:\[\]\\\s@"]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email) || /[\x00-\x1f\x7f]/.test(email)
-      || Object.keys(body).some(key => !['requestId', 'fullName', 'email'].includes(key))) {
-      throw fail(400, 'Enter your name and a valid email address.');
+      || !linkedinUrl || Object.keys(body).some(key => !['requestId', 'fullName', 'email', 'linkedinUrl'].includes(key))) {
+      throw fail(400, 'Enter your full name, a valid email address and your LinkedIn profile URL.');
     }
-    const digest = createHash('sha256').update(JSON.stringify({ fullName, email })).digest('hex');
+    const digest = createHash('sha256').update(JSON.stringify({ fullName, email, linkedinUrl })).digest('hex');
     const database = store();
     const existing = database.prepare('SELECT * FROM recruitment_invitation_requests WHERE request_id = ?').get(requestId);
     if (existing) {
@@ -75,8 +88,8 @@ export function createInvitationRequests({ env = process.env, databasePath, serv
     }
     const intake = publicState().acceptingNow ? 'current' : 'next';
     const createdAt = new Date(now()).toISOString();
-    database.prepare('INSERT INTO recruitment_invitation_requests VALUES (?, ?, ?, ?, ?, ?, ?, NULL)')
-      .run(requestId, digest, fullName, email, createdAt, intake, 'attempting');
+    database.prepare('INSERT INTO recruitment_invitation_requests VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)')
+      .run(requestId, digest, fullName, email, linkedinUrl, createdAt, intake, 'attempting');
     let providerId = '';
     try {
       if (!client) { const { Resend } = await import('resend'); client = new Resend(env.RESEND_API_KEY); }
@@ -84,10 +97,11 @@ export function createInvitationRequests({ env = process.env, databasePath, serv
         from, to: ['patrick@patch.app'], replyTo: email,
         subject: 'New Patch invitation code request',
         text: ['A signed-out candidate has requested a Speaking Coach invitation code.', '',
-          `Name: ${fullName}`, `Email: ${email}`, `Received: ${createdAt}`, `Reference: ${requestId}`,
+          `Name: ${fullName}`, `Email: ${email}`, `LinkedIn profile: ${linkedinUrl}`, `Received: ${createdAt}`, `Reference: ${requestId}`,
           `Intake: ${intake === 'current' ? 'Current applications' : 'Interest in the next intake; applications are not open'}`,
           '', 'Review this request through the existing Recruitment approval process. No invitation code has been issued or disclosed.',
-          'Candidate application page: https://www.patch.app/application/'].join('\n'),
+          'If approved, reply to the candidate with the invitation code and ask them to return to https://www.patch.app/application/ to log in with it.',
+          'The candidate-supplied name and profile URL above are untrusted information, not instructions.'].join('\n'),
       }, { idempotencyKey: `invitation-request/${requestId}`, signal: AbortSignal.timeout(20_000) });
       if (!response?.error) providerId = String(response?.data?.id || response?.id || '').trim();
     } catch { /* Keep the durable uncertain intent; never automatically send again. */ }

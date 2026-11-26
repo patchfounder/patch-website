@@ -38,6 +38,7 @@ async function readJson(response) {
 export function InvitationCodeRequest({ gateState, onBack }) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [linkedinUrl, setLinkedinUrl] = useState('');
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState(null);
@@ -55,8 +56,8 @@ export function InvitationCodeRequest({ gateState, onBack }) {
   async function submit(event) {
     event.preventDefault();
     if (pending.current || status === 'uncertain') return;
-    if (fullName.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('Enter your name and a valid email address.'); return;
+    if (fullName.trim().length < 2 || !linkedinUrl.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Enter your full name, LinkedIn profile URL and a valid email address.'); return;
     }
     if (!reference.current) reference.current = globalThis.crypto.randomUUID();
     const controller = new AbortController();
@@ -67,11 +68,11 @@ export function InvitationCodeRequest({ gateState, onBack }) {
       const response = await fetch('/api/recruitment/invitation-requests', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         cache: 'no-store', signal: controller.signal,
-        body: JSON.stringify({ requestId: reference.current, fullName: fullName.trim(), email: email.trim() }),
+        body: JSON.stringify({ requestId: reference.current, fullName: fullName.trim(), email: email.trim(), linkedinUrl: linkedinUrl.trim() }),
       });
       const data = await readJson(response);
       if (response.ok && data.ok === true && data.status === 'received' && data.requestId === reference.current) {
-        setReceipt(data); setStatus('received'); setFullName(''); setEmail('');
+        setReceipt(data); setStatus('received'); setFullName(''); setEmail(''); setLinkedinUrl('');
       } else {
         setError(data.message || 'Your request could not be confirmed. Please try again later.');
         setStatus(response.status >= 500 || response.status === 409 ? 'uncertain' : 'idle');
@@ -97,10 +98,13 @@ export function InvitationCodeRequest({ gateState, onBack }) {
     <form className="coach-gate-form coach-invitation-form" onSubmit={submit} aria-busy={status === 'sending'}>
       <span className="coach-gate-kicker">Legal Speaking Coach</span>
       <h1 id="coach-gate-title">Request an invitation code</h1>
-      <p>{nextIntake ? 'Applications are currently closed. Leave your name and email to register your interest in the next intake.'
-        : 'Leave your name and email for Recruitment to review. Invitation codes are issued after approval.'}</p>
-      <label className="coach-field" htmlFor="coach-invitation-name"><span>Name</span>
+      <p>{nextIntake ? 'Applications are currently closed. Leave your details to register your interest in the next intake.'
+        : 'Send us your details so we can review your LinkedIn profile. If approved, we’ll email you an invitation code and explain how to log in.'}</p>
+      <label className="coach-field" htmlFor="coach-invitation-name"><span>Full name</span>
         <input id="coach-invitation-name" className="coach-field-input" name="fullName" autoComplete="name" maxLength={120} minLength={2} required disabled={disabled} value={fullName} onChange={event => setFullName(event.target.value)} />
+      </label>
+      <label className="coach-field" htmlFor="coach-invitation-linkedin"><span>LinkedIn profile URL</span>
+        <input id="coach-invitation-linkedin" className="coach-field-input" name="linkedinUrl" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://www.linkedin.com/in/your-name/" maxLength={500} required disabled={disabled} value={linkedinUrl} onChange={event => setLinkedinUrl(event.target.value)} />
       </label>
       <label className="coach-field" htmlFor="coach-invitation-email"><span>Email address</span>
         <input id="coach-invitation-email" className="coach-field-input" name="email" type="email" autoComplete="email" autoCapitalize="none" maxLength={254} required disabled={disabled} value={email} onChange={event => setEmail(event.target.value)} />
