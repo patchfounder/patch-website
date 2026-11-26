@@ -17,6 +17,7 @@ import { createAdminPasswordAuth, validateAdminPasswordHash } from "./recruitmen
 import { createRecruitmentDatabase } from "./recruitment-db.js";
 import { createRecruitmentEmailSender } from "./recruitment-email.js";
 import { createCoachRegistrationRuntime } from "./coach-registration.js";
+import { createInvitationRequests } from "./invitation-requests.js";
 import { createRecruitmentService } from "./recruitment-service.js";
 import { createRecruitmentMonitor, mountRecruitmentMonitorRoutes } from "./recruitment-monitor.js";
 import {
@@ -166,6 +167,7 @@ export function mountRecruitmentRoutes(app, options) {
     staticDirectory = "",
     audioInspector = inspectRecruitmentAudio,
     coachRegistrationRuntime = null,
+    invitationRequests = null,
     recruitmentMonitor = null,
     recruitmentMonitorToken = "",
   } = options;
@@ -201,6 +203,7 @@ export function mountRecruitmentRoutes(app, options) {
 
   app.disable("x-powered-by");
   coachRegistrationRuntime?.mount(app, { express, multer });
+  invitationRequests?.mount(app, { express });
   mountRecruitmentMonitorRoutes(app, {
     monitor: recruitmentMonitor, token: recruitmentMonitorToken, streamAudio: streamReviewerAudio,
   });
@@ -598,6 +601,7 @@ export async function createRecruitmentRuntime(options = {}) {
   storage.initialize();
   const database = options.database || createRecruitmentDatabase({ databasePath: storage.databasePath });
   let coachRegistrationRuntime = null;
+  let invitationRequests = null;
   try {
     coachRegistrationRuntime = options.coachRegistrationRuntime || createCoachRegistrationRuntime({
       env,
@@ -629,6 +633,8 @@ export async function createRecruitmentRuntime(options = {}) {
       now: options.now,
     });
     const cookieCodec = options.cookieCodec || createSignedCookieCodec(env.RECRUITMENT_COOKIE_SECRET);
+    invitationRequests = createInvitationRequests({ env, databasePath: storage.databasePath, service,
+      emailClient: options.invitationRequestEmailClient, now: options.now });
     const reviewerSecret = validateReviewerSecret(options.reviewerSecret || env.RECRUITMENT_REVIEWER_SECRET);
     const recruitmentMonitor = createRecruitmentMonitor({ database, service, now: options.now });
     const app = await createRecruitmentApp({
@@ -642,6 +648,7 @@ export async function createRecruitmentRuntime(options = {}) {
       maxAudioBytes: storage.maxAudioBytes,
       staticDirectory: options.staticDirectory || "",
       coachRegistrationRuntime,
+      invitationRequests,
       recruitmentMonitor,
       recruitmentMonitorToken: env.RECRUITMENT_MONITOR_READ_TOKEN || "",
     });
@@ -656,11 +663,13 @@ export async function createRecruitmentRuntime(options = {}) {
         if (closed) return;
         closed = true;
         coachRegistrationRuntime.close();
+        invitationRequests.close();
         database.close();
       },
     });
   } catch (error) {
     if (!options.coachRegistrationRuntime) coachRegistrationRuntime?.close();
+    invitationRequests?.close();
     if (!options.database) database.close();
     throw error;
   }
