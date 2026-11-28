@@ -135,8 +135,9 @@ test("schema v1 upgrade is additive and preserves existing records, outcomes, em
     assert.deepEqual(database.healthCheck(), { ok: true, schemaVersion: 3 });
     const migrated = raw.prepare("SELECT * FROM recruitment_applications ORDER BY application_id").all();
     migrated.forEach((row, index) => {
-      const { team_decision, team_decided_at, ...original } = row;
+      const { team_decision, team_decided_at, invitation_code, ...original } = row;
       assert.deepEqual(original, { ...before[index] });
+      assert.equal(invitation_code, "");
       assert.equal(team_decision, "");
       assert.equal(team_decided_at, null);
       const application = database.getApplication(row.application_id);

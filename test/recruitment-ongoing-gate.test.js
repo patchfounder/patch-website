@@ -43,8 +43,11 @@ test('ongoing applicant login has no application-window or deadline messaging', 
   for (const state of ['locked', 'not_open', 'closed', 'unavailable', 'error']) {
     const tree = gateTree(state);
     assert.doesNotMatch(text(tree), /deadline|application window|currently closed|has not opened/i);
-    assert.equal(visit(tree, node => node.type === 'input' && node.props.name === 'password').length, 1,
-      'the existing password and master-admin login remain available');
+    const fields = visit(tree, node => node.type === 'input' && node.props.name === 'password');
+    assert.equal(fields.length, 1, 'the existing password and master-admin field is retained');
+    const labels = visit(tree, node => node.type === 'label' && node.props.htmlFor === fields[0].props.id);
+    assert.equal(labels.length, 1);
+    assert.equal(text(labels[0]).trim(), 'Invitation Code');
     if (['not_open', 'closed', 'unavailable'].includes(state)) {
       assert.match(text(tree), /Application access is temporarily unavailable/);
     }

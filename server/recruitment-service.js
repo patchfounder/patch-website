@@ -98,6 +98,7 @@ function reviewerApplication(application) {
     cohortId: application.cohortId,
     cohortMonth: application.cohortMonth,
     fullName: application.fullName,
+    ...(application.invitationCode ? { invitationCode: application.invitationCode } : {}),
     email: application.email,
     linkedinUrl: application.linkedinUrl,
     linkedin: application.linkedinUrl,
@@ -178,8 +179,13 @@ export function createRecruitmentService(options = {}) {
         403,
       );
     }
-    if (!await verifyCohortPassword(password, cohort)) {
-      throw new RecruitmentServiceError("That application password is not valid.", "invalid_cohort_password", 401);
+    const invitationCode = typeof password === "string" ? password.trim().toUpperCase() : "";
+    const profileInvitation = /^[UC][0-9]{1,30}$/.test(invitationCode);
+    const valid = profileInvitation
+      ? typeof options.validateInvitation === "function" && await options.validateInvitation(invitationCode)
+      : await verifyCohortPassword(password, cohort);
+    if (!valid) {
+      throw new RecruitmentServiceError("That invitation code is not valid.", "invalid_cohort_password", 401);
     }
     const confirmedCohort = database.getCohortBySlot("current");
     if (
@@ -203,6 +209,7 @@ export function createRecruitmentService(options = {}) {
       sessionPayload: Object.freeze({
         v: 1,
         kind: "applicant",
+        ...(profileInvitation ? { invitationCode } : {}),
         cohortId: confirmedCohort.cohortId,
         passwordRevision: Number(confirmedCohort.passwordRevision || 0),
         exp: Math.floor(expiresAt.getTime() / 1000),
@@ -257,6 +264,7 @@ export function createRecruitmentService(options = {}) {
         cohortId: session.cohort.cohortId,
         expectedPasswordRevision: Number(session.cohort.passwordRevision || 0),
         fullName,
+        invitationCode: session.payload.invitationCode || "",
         email,
         linkedinUrl,
         audioStorageKey: storedAudio.storageKey,

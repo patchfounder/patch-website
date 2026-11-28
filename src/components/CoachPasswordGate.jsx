@@ -99,7 +99,7 @@ export default function CoachPasswordGate({ onUnlocked }) {
     if (isUnlocking) return;
 
     if (!password.trim()) {
-      setPasswordError('Enter your application password.');
+      setPasswordError('Enter your invitation code.');
       return;
     }
 
@@ -178,7 +178,7 @@ export default function CoachPasswordGate({ onUnlocked }) {
       }
 
       if (response.status === 401 || response.status === 403) {
-        setPasswordError('That password was not recognised. Check the invitation and try again.');
+        setPasswordError('That invitation code was not recognised. Check the invitation and try again.');
         return;
       }
 
@@ -200,12 +200,12 @@ export default function CoachPasswordGate({ onUnlocked }) {
     gateState === 'error'
       ? {
           title: 'We could not check application access',
-          copy: 'You can still try your password, or check again shortly.',
+          copy: 'You can still try your invitation code, or check again shortly.',
         }
       : ['unavailable', 'not_open', 'closed'].includes(gateState)
         ? {
             title: 'Application access is temporarily unavailable',
-            copy: 'You can try your application password, or check again shortly.',
+            copy: 'You can try your invitation code, or check again shortly.',
           }
         : null;
 
@@ -239,7 +239,7 @@ export default function CoachPasswordGate({ onUnlocked }) {
             <span className="coach-gate-kicker">Legal Speaking Coach</span>
             <h1 id="coach-gate-title">Application login</h1>
             <p>
-              Enter the application password from the invitation sent to you through LinkedIn.
+              Enter the code from your invitation.
             </p>
 
             {accessMessage && (
@@ -250,7 +250,7 @@ export default function CoachPasswordGate({ onUnlocked }) {
             )}
 
             <label className="coach-field coach-gate-password" htmlFor="coach-application-password">
-              <span>Application password</span>
+              <span>Invitation Code</span>
               <input
                 className="coach-field-input"
                 id="coach-application-password"

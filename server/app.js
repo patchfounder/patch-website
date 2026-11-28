@@ -18,6 +18,7 @@ import { createRecruitmentDatabase } from "./recruitment-db.js";
 import { createRecruitmentEmailSender } from "./recruitment-email.js";
 import { createCoachRegistrationRuntime } from "./coach-registration.js";
 import { createRecruitmentService } from "./recruitment-service.js";
+import { createInvitationCodeValidator } from "./invitation-code-validation.js";
 import { createRecruitmentMonitor, mountRecruitmentMonitorRoutes } from "./recruitment-monitor.js";
 import {
   createRecruitmentStorage,
@@ -627,6 +628,7 @@ export async function createRecruitmentRuntime(options = {}) {
       storage,
       emailSender,
       now: options.now,
+      validateInvitation: createInvitationCodeValidator({ env, fetchImpl: options.fetchImpl }),
     });
     const cookieCodec = options.cookieCodec || createSignedCookieCodec(env.RECRUITMENT_COOKIE_SECRET);
     const reviewerSecret = validateReviewerSecret(options.reviewerSecret || env.RECRUITMENT_REVIEWER_SECRET);

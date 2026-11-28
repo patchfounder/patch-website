@@ -42,6 +42,7 @@ function applicationFromRow(row) {
     cohortId: row.cohort_id,
     cohortMonth: row.cohort_month || "",
     fullName: row.full_name,
+    ...(row.invitation_code ? { invitationCode: row.invitation_code } : {}),
     email: row.email,
     linkedinUrl: row.linkedin_url,
     audioStorageKey: row.audio_storage_key,
@@ -168,6 +169,9 @@ export function createRecruitmentDatabase(options = {}) {
     // metadata and audio references, and leave every old Pass awaiting a team decision.
     const applicationColumns = new Set(database.prepare("PRAGMA table_info(recruitment_applications)")
       .all().map((column) => column.name));
+    if (!applicationColumns.has("invitation_code")) {
+      database.exec("ALTER TABLE recruitment_applications ADD COLUMN invitation_code TEXT NOT NULL DEFAULT ''");
+    }
     if (!applicationColumns.has("team_decision")) {
       database.exec("ALTER TABLE recruitment_applications ADD COLUMN team_decision TEXT NOT NULL DEFAULT '' CHECK (team_decision IN ('', 'rejected', 'invited'))");
     }
@@ -685,8 +689,8 @@ export function createRecruitmentDatabase(options = {}) {
         INSERT INTO recruitment_applications (
           application_id, cohort_id, full_name, email, linkedin_url,
           audio_storage_key, audio_mime_type, audio_file_size,
-          audio_duration_seconds, submitted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          audio_duration_seconds, submitted_at, invitation_code
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         applicationId,
         input.cohortId,
@@ -698,6 +702,7 @@ export function createRecruitmentDatabase(options = {}) {
         input.audioFileSize,
         input.audioDurationSeconds,
         input.submittedAt,
+        input.invitationCode || "",
       );
       return getApplication(applicationId);
     });
