@@ -407,6 +407,46 @@
   margin-top: 0.7rem;
 }
 
+.coach-recruitment-ui .coach-gate-form > .coach-invitation-prompt {
+  margin: 0.55rem 0 0;
+  font-size: 0.88rem;
+}
+
+.coach-recruitment-ui .coach-invitation-link {
+  display: inline;
+  min-height: 44px;
+  padding: 0.5rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--coach-action);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.coach-recruitment-ui .coach-invitation-link:focus-visible {
+  outline: 2px solid var(--coach-action);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.coach-recruitment-ui .coach-invitation-form .coach-field + .coach-field {
+  margin-top: 1.1rem;
+}
+
+.coach-recruitment-ui .coach-invitation-reference {
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 899px) {
+  .coach-recruitment-ui .coach-invitation-form,
+  .coach-recruitment-ui .coach-invitation-receipt {
+    padding-top: 2rem;
+  }
+}
+
 .coach-recruitment-ui .coach-gate-help {
   margin: 1.15rem 0 0 !important;
   color: #7b8284 !important;

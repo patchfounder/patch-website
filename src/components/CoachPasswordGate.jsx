@@ -35,8 +35,92 @@ async function readJson(response) {
   }
 }
 
+export function InvitationCodeRequest({ gateState, onBack }) {
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [linkedinUrl, setLinkedinUrl] = useState('');
+  const [status, setStatus] = useState('idle');
+  const [error, setError] = useState('');
+  const [receipt, setReceipt] = useState(null);
+  const [nextIntake, setNextIntake] = useState(['closed', 'not_open', 'unavailable'].includes(gateState));
+  const reference = useRef(null);
+  const pending = useRef(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/recruitment/invitation-requests/status', { cache: 'no-store', signal: controller.signal })
+      .then(async response => { if (response.ok) { const data = await response.json(); setNextIntake(!data.acceptingNow); } })
+      .catch(() => {});
+    return () => { controller.abort(); pending.current?.abort(); };
+  }, []);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (pending.current || status === 'uncertain') return;
+    if (fullName.trim().length < 2 || !linkedinUrl.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Enter your full name, LinkedIn profile URL and a valid email address.'); return;
+    }
+    if (!reference.current) reference.current = globalThis.crypto.randomUUID();
+    const controller = new AbortController();
+    pending.current = controller;
+    const timer = setTimeout(() => controller.abort(), 25_000);
+    setStatus('sending'); setError('');
+    try {
+      const response = await fetch('/api/recruitment/invitation-requests', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        cache: 'no-store', signal: controller.signal,
+        body: JSON.stringify({ requestId: reference.current, fullName: fullName.trim(), email: email.trim(), linkedinUrl: linkedinUrl.trim() }),
+      });
+      const data = await readJson(response);
+      if (response.ok && data.ok === true && data.status === 'received' && data.requestId === reference.current) {
+        setReceipt(data); setStatus('received'); setFullName(''); setEmail(''); setLinkedinUrl('');
+      } else {
+        setError(data.message || 'Your request could not be confirmed. Please try again later.');
+        setStatus(response.status >= 500 || response.status === 409 ? 'uncertain' : 'idle');
+      }
+    } catch {
+      setStatus('uncertain');
+      setError(`We could not confirm your request. Please contact Recruitment at patrick@patch.app and quote ${reference.current} before submitting again.`);
+    } finally { clearTimeout(timer); pending.current = null; }
+  }
+
+  if (receipt) return (
+    <div className="coach-gate-form coach-invitation-receipt" role="status" aria-live="polite">
+      <span className="coach-gate-kicker">Legal Speaking Coach</span>
+      <h1 id="coach-gate-title">Request received</h1>
+      <p>{receipt.message}</p>
+      <p className="coach-invitation-reference">Your reference: {receipt.requestId}</p>
+      <button type="button" className="coach-control coach-secondary-button" onClick={onBack}>Back to invitation code</button>
+    </div>
+  );
+
+  const disabled = status === 'sending' || status === 'uncertain';
+  return (
+    <form className="coach-gate-form coach-invitation-form" onSubmit={submit} aria-busy={status === 'sending'}>
+      <span className="coach-gate-kicker">Legal Speaking Coach</span>
+      <h1 id="coach-gate-title">Request an invitation code</h1>
+      <p>{nextIntake ? 'Applications are currently closed. Leave your details to register your interest in the next intake.'
+        : 'Send us your details so we can review your LinkedIn profile. If approved, we’ll email you an invitation code and explain how to log in.'}</p>
+      <label className="coach-field" htmlFor="coach-invitation-name"><span>Full name</span>
+        <input id="coach-invitation-name" className="coach-field-input" name="fullName" autoComplete="name" maxLength={120} minLength={2} required disabled={disabled} value={fullName} onChange={event => setFullName(event.target.value)} />
+      </label>
+      <label className="coach-field" htmlFor="coach-invitation-linkedin"><span>LinkedIn profile URL</span>
+        <input id="coach-invitation-linkedin" className="coach-field-input" name="linkedinUrl" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://www.linkedin.com/in/your-name/" maxLength={500} required disabled={disabled} value={linkedinUrl} onChange={event => setLinkedinUrl(event.target.value)} />
+      </label>
+      <label className="coach-field" htmlFor="coach-invitation-email"><span>Email address</span>
+        <input id="coach-invitation-email" className="coach-field-input" name="email" type="email" autoComplete="email" autoCapitalize="none" maxLength={254} required disabled={disabled} value={email} onChange={event => setEmail(event.target.value)} />
+      </label>
+      {error && <p className="coach-field-error" role="alert">{error}</p>}
+      <button className="coach-control coach-primary-button coach-gate-submit" type="submit" disabled={disabled}>
+        {status === 'sending' ? 'Sending…' : nextIntake ? 'Register interest' : 'Send request'}
+      </button>
+      <button className="coach-control coach-secondary-button coach-gate-refresh" type="button" disabled={status === 'sending'} onClick={onBack}>Back to invitation code</button>
+    </form>
+  );
+}
+
 export default function CoachPasswordGate({ onUnlocked }) {
   const [gateState, setGateState] = useState('checking');
+  const [showRequest, setShowRequest] = useState(false);
   const [password, setPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [isUnlocking, setIsUnlocking] = useState(false);
@@ -234,7 +318,8 @@ export default function CoachPasswordGate({ onUnlocked }) {
           </div>
         )}
 
-        {showsLogin && (
+        {showsLogin && showRequest && <InvitationCodeRequest gateState={gateState} onBack={() => setShowRequest(false)} />}
+        {showsLogin && !showRequest && (
           <form className="coach-gate-form" onSubmit={unlock} noValidate aria-busy={isUnlocking}>
             <span className="coach-gate-kicker">Legal Speaking Coach</span>
             <h1 id="coach-gate-title">Application login</h1>
@@ -274,6 +359,10 @@ export default function CoachPasswordGate({ onUnlocked }) {
                 </small>
               )}
             </label>
+
+            <p className="coach-invitation-prompt">Don’t have an invitation code?{' '}
+              <button type="button" className="coach-invitation-link" disabled={isUnlocking} onClick={() => { setPassword(''); setShowRequest(true); }}>Request one here.</button>
+            </p>
 
             <button
               className="coach-control coach-primary-button coach-gate-submit"
