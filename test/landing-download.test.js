@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { transformWithEsbuild } from 'vite';
 
 const readSource = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -40,4 +42,34 @@ test('footer Website links always return to the canonical Patch domain', () => {
     2,
   );
   assert.doesNotMatch(footerSource, /href="(?:#(?:top|product|pricing|testimonials|firms)|\/legal)"/);
+});
+
+test('landing page scrolls to a linked section after it mounts', async () => {
+  const source = new URL('../src/App.jsx', import.meta.url);
+  const { code } = await transformWithEsbuild(readSource('src/App.jsx'), source.pathname, {
+    loader: 'jsx', format: 'cjs', jsx: 'transform', jsxFactory: 'element', jsxFragment: 'Fragment',
+  });
+  const sections = ['top', 'product', 'pricing', 'testimonials', 'firms'];
+
+  for (const hash of [...sections.map(id => `#${id}`), '', '#missing']) {
+    const effects = [];
+    const scrolls = [];
+    const module = { exports: {} };
+    runInNewContext(code, {
+      module, exports: module.exports, element() {}, Fragment: 'fragment',
+      require: name => (name === 'react' ? { useEffect: effect => effects.push(effect) } : () => {}),
+      window: { location: { hash } },
+      document: {
+        getElementById: id => sections.includes(id)
+          ? { scrollIntoView: ({ behavior }) => scrolls.push([id, behavior]) }
+          : null,
+      },
+    });
+
+    module.exports.default();
+    assert.deepEqual(scrolls, []);
+    effects.forEach(effect => effect());
+    const id = hash.slice(1);
+    assert.deepEqual(scrolls, sections.includes(id) ? [[id, 'instant']] : []);
+  }
 });

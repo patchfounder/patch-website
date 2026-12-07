@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import Header from './components/Header.jsx';
 import Hero from './components/Hero.jsx';
 import ProductShowcase from './components/ProductShowcase.jsx';
@@ -11,10 +12,18 @@ import AppDownloadCTA from './components/AppDownloadCTA.jsx';
 import Footer from './components/Footer.jsx';
 
 export default function App() {
+  useEffect(() => {
+    // A fragment from another page may be resolved before React renders its target.
+    const sectionId = window.location.hash.slice(1);
+    if (sectionId) {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'instant' });
+    }
+  }, []);
+
   return (
     <>
       <Header />
-      <main>
+      <main className="landing-main">
         <Hero />
         <ProductShowcase />
         <WhyPatch />

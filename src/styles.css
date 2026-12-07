@@ -179,6 +179,12 @@ p {
   -webkit-backdrop-filter: none;
 }
 
+@media (min-width: 561px) {
+  .landing-main > section[id] {
+    scroll-margin-top: 90px;
+  }
+}
+
 .nav-shell {
   display: grid;
   grid-template-areas: "nav brand actions";
