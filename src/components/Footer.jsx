@@ -8,7 +8,7 @@ export default function Footer({
     <footer className={`site-footer ${hideColumns ? 'site-footer-compact' : ''}`}>
       <div className="page-shell footer-main">
         <div className="footer-brand">
-          <a className="brand-footer" href="#top" aria-label="Patch home">
+          <a className="brand-footer" href="https://www.patch.app/#top" aria-label="Patch home">
             <img className="footer-logo" src={logoSrc} alt="Patch" />
           </a>
           <p>The speaking coach for lawyers</p>
@@ -21,20 +21,20 @@ export default function Footer({
           <div className="footer-links">
             <div>
               <strong>Product</strong>
-              <a href="#product">How it works</a>
+              <a href="https://www.patch.app/#product">How it works</a>
               <a href={APP_STORE_URL}>The app</a>
-              <a href="#pricing">Pricing</a>
+              <a href="https://www.patch.app/#pricing">Pricing</a>
             </div>
             <div>
               <strong>Patch</strong>
-              <a href="#testimonials">Members</a>
-              <a href="#firms">For firms</a>
+              <a href="https://www.patch.app/#testimonials">Members</a>
+              <a href="https://www.patch.app/#firms">For firms</a>
               <a href="https://os.patch.app/admin-login">Admin</a>
             </div>
             <div>
               <strong>Legal</strong>
-              <a href="/legal">Privacy</a>
-              <a href="/legal">Terms</a>
+              <a href="https://www.patch.app/legal/">Privacy</a>
+              <a href="https://www.patch.app/legal/">Terms</a>
             </div>
           </div>
         )}

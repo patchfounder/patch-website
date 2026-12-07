@@ -21,3 +21,23 @@ test('landing download links use the published App Store listing without a popup
   assert.doesNotMatch(appSource, /download-modal|openDownloadModal|isDownloadModalOpen/);
   assert.doesNotMatch(stylesSource, /\.download-modal|\.download-phone-/);
 });
+
+test('footer Website links always return to the canonical Patch domain', () => {
+  const footerSource = readSource('src/components/Footer.jsx');
+  const expectedLinks = [
+    'https://www.patch.app/#top',
+    'https://www.patch.app/#product',
+    'https://www.patch.app/#pricing',
+    'https://www.patch.app/#testimonials',
+    'https://www.patch.app/#firms',
+  ];
+
+  for (const href of expectedLinks) {
+    assert.ok(footerSource.includes(`href="${href}"`));
+  }
+  assert.equal(
+    (footerSource.match(/href="https:\/\/www\.patch\.app\/legal\/"/g) || []).length,
+    2,
+  );
+  assert.doesNotMatch(footerSource, /href="(?:#(?:top|product|pricing|testimonials|firms)|\/legal)"/);
+});
