@@ -6,11 +6,12 @@ import { isIP } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 
 import { createCoachContactCard } from "./coach-registration-vcf.js";
+import { isCoachRegistrationTimeZone } from "../public/coach-registration/time-zone.js";
 
 const PHOTO_LIMIT = 1024 * 1024;
 const RECIPIENT = "patrick@patch.app";
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-const FIELD_NAMES = ["requestId", "firstName", "surname", "email", "phone", "linkedin", "availability"];
+const FIELD_NAMES = ["requestId", "firstName", "surname", "email", "phone", "linkedin", "workingTimeZone", "timeZoneConfirmed", "availability"];
 const RETRY_WINDOW_MS = 23 * 60 * 60 * 1000;
 
 class RegistrationError extends Error {
@@ -76,6 +77,10 @@ function normalizeRegistration(body, file) {
   const email = textField(body.email, "Email address", 254).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) invalid("Enter a valid email address.");
   const phone = textField(body.phone, "WhatsApp number", 60);
+  const workingTimeZone = textField(body.workingTimeZone, "Time zone", 100);
+  if (!isCoachRegistrationTimeZone(workingTimeZone) || body.timeZoneConfirmed !== "true") {
+    invalid("Choose and confirm the named time zone you will coach from.");
+  }
   let linkedin = textField(body.linkedin, "Profile URL", 2048);
   if (/^www\./i.test(linkedin)) linkedin = `https://${linkedin}`;
   try {
@@ -93,7 +98,7 @@ function normalizeRegistration(body, file) {
       || !((file.mimetype === "image/png" && png) || (file.mimetype === "image/jpeg" && jpeg))) invalid("Choose a JPG or PNG photo up to 1 MB.");
     photo = { buffer, mimeType: file.mimetype };
   }
-  const profile = { requestId, firstName, surname, email, phone, linkedin, availability };
+  const profile = { requestId, firstName, surname, email, phone, linkedin, workingTimeZone, timeZoneConfirmed: true, availability };
   const photoDigest = photo ? createHash("sha256").update(photo.buffer).digest("hex") : "";
   const digest = createHash("sha256").update(JSON.stringify({ ...profile, photoType: photo?.mimeType || "", photoDigest })).digest("hex");
   return { profile, photo, digest };
@@ -239,7 +244,7 @@ export function createCoachRegistrationRuntime(options = {}) {
       if (!result || !["created", "already-created"].includes(result.status)
         || typeof result.coachId !== "string" || !/^C\d+$/.test(result.coachId)
         || typeof result.profileId !== "string" || !result.profileId || result.profileId.length > 200
-        || result.workingTimeZone !== "Europe/London") {
+        || result.workingTimeZone !== profile.workingTimeZone) {
         throw new RegistrationError(503, "registration_retry", "We could not confirm account creation. Keep this page open and retry with the same details. Do not start a new registration.");
       }
       db.prepare("UPDATE coach_registration_receipts SET coach_id = ?, profile_id = ? WHERE request_id = ?").run(result.coachId, result.profileId, profile.requestId);
@@ -255,7 +260,8 @@ export function createCoachRegistrationRuntime(options = {}) {
       text: [
         `${profile.firstName} ${profile.surname} has created a Patch Coach account.`,
         "", `Coach ID: ${receipt.coach_id}`, `Email: ${profile.email}`, `WhatsApp number: ${profile.phone}`, `Profile: ${profile.linkedin}`,
-        "", "Weekly availability (Europe/London):", availabilityText,
+        "", `Coach-confirmed time zone: ${profile.workingTimeZone}`,
+        "", `Weekly availability (${profile.workingTimeZone}):`, availabilityText,
         "", "The Apple-compatible contact card is attached. Any supplied photo is included only in that contact card, not the Patch profile.",
       ].join("\n"),
       attachments: [{ filename: card.filename, content: card.content.toString("base64"), contentType: card.contentType }],
@@ -299,7 +305,7 @@ export function createCoachRegistrationRuntime(options = {}) {
 
   function mount(app, { express, multer }) {
     if (!app || !express || !multer) throw new Error("Express and Multer are required for Coach registration.");
-    const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: PHOTO_LIMIT, files: 1, fields: 7, parts: 9, fieldSize: 16 * 1024, fieldNameSize: 100 } }).single("photo");
+    const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: PHOTO_LIMIT, files: 1, fields: FIELD_NAMES.length, parts: FIELD_NAMES.length + 2, fieldSize: 16 * 1024, fieldNameSize: 100 } }).single("photo");
     app.get("/api/coach-registration/status", (_req, res) => { noStore(res); res.json(configurationStatus); });
     app.post("/api/coach-registration", (req, res, next) => {
       noStore(res);

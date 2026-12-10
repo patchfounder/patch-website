@@ -1,5 +1,14 @@
 # Website Recruitment Guardrails
 
+## EXPLICIT LOCAL CODEX RECRUITMENT REVIEW EXCEPTION — 2026-11-04
+
+Patrick requested Codex recording playback, human Pass/Fail review and approval of Gmail emails while retaining the applicant page and saving the architecture in the recruitment canonical. He separately answered “Authorise the bounded local exception” for extending the existing Patch OS recruitment MCP adapter, related OAuth/tool declarations, synthetic tests and handoff documentation.
+
+- Permit only that bounded local integration and the Website review-session endpoints, same-database schema extension, draft generation and related synthetic tests/documentation. Website retains application records and private audio; Patch OS only adapts the tools and never opens Website storage.
+- Gmail is the sender after Patrick reviews and explicitly approves each draft. Local development must not send real emails, record live decisions, inspect live applicants, configure credentials, expand an OAuth grant, deploy, commit or push. Release and new-scope consent remain separate decisions.
+- Preserve the applicant page, current outcomes, team decisions, registration, passwords, unrelated work and all Coach/User ICS behaviour. Existing read-only recruitment credentials must not gain write authority. Chat review reservations must prevent a competing legacy decision from triggering a duplicate email.
+- This exception supersedes the conflicting isolation/read-only clauses only for these exact integration files and activities. Report actual scoped Patch OS access/edits truthfully.
+
 These instructions govern every task, agent, subagent, tool, script, command, and process used for recruitment work in `/Users/patrick/Desktop/Patch/Website`.
 
 ## EXPLICIT SEQUENCED EXISTING-WORK RELEASE — 2026-11-02

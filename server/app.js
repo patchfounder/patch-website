@@ -21,6 +21,7 @@ import { createInvitationRequests } from "./invitation-requests.js";
 import { createRecruitmentService } from "./recruitment-service.js";
 import { createInvitationCodeValidator } from "./invitation-code-validation.js";
 import { createRecruitmentMonitor, mountRecruitmentMonitorRoutes } from "./recruitment-monitor.js";
+import { createRecruitmentChatReview, mountRecruitmentChatReviewRoutes } from "./recruitment-chat-review.js";
 import {
   createRecruitmentStorage,
   DEFAULT_MAX_AUDIO_BYTES,
@@ -171,6 +172,8 @@ export function mountRecruitmentRoutes(app, options) {
     invitationRequests = null,
     recruitmentMonitor = null,
     recruitmentMonitorToken = "",
+    recruitmentChatReview = null,
+    recruitmentReviewWriteToken = "",
   } = options;
   if (!app || !express || !multer || !service || !cookieCodec) {
     throw new Error("Express, Multer, service, and cookie codec are required.");
@@ -207,6 +210,9 @@ export function mountRecruitmentRoutes(app, options) {
   invitationRequests?.mount(app, { express });
   mountRecruitmentMonitorRoutes(app, {
     monitor: recruitmentMonitor, token: recruitmentMonitorToken, streamAudio: streamReviewerAudio,
+  });
+  mountRecruitmentChatReviewRoutes(app, {
+    express, review: recruitmentChatReview, token: recruitmentReviewWriteToken, readToken: recruitmentMonitorToken,
   });
   app.post("/api/recruitment/reviewer/login", (req, res, next) => {
     noStore(res);
@@ -639,6 +645,7 @@ export async function createRecruitmentRuntime(options = {}) {
       emailClient: options.invitationRequestEmailClient, now: options.now });
     const reviewerSecret = validateReviewerSecret(options.reviewerSecret || env.RECRUITMENT_REVIEWER_SECRET);
     const recruitmentMonitor = createRecruitmentMonitor({ database, service, now: options.now });
+    const recruitmentChatReview = createRecruitmentChatReview({ database, bookingUrl: env.RECRUITMENT_BOOKING_URL, now: options.now });
     const app = await createRecruitmentApp({
       ...options,
       service,
@@ -653,6 +660,8 @@ export async function createRecruitmentRuntime(options = {}) {
       invitationRequests,
       recruitmentMonitor,
       recruitmentMonitorToken: env.RECRUITMENT_MONITOR_READ_TOKEN || "",
+      recruitmentChatReview,
+      recruitmentReviewWriteToken: env.RECRUITMENT_REVIEW_WRITE_TOKEN || "",
     });
     let closed = false;
     return Object.freeze({

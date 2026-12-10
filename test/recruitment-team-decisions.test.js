@@ -131,8 +131,8 @@ test("schema v1 upgrade is additive and preserves existing records, outcomes, em
   const raw = new DatabaseSync(storage.databasePath);
   const database = createRecruitmentDatabase({ databasePath: storage.databasePath, database: raw });
   try {
-    assert.equal(RECRUITMENT_SCHEMA_VERSION, 3);
-    assert.deepEqual(database.healthCheck(), { ok: true, schemaVersion: 3 });
+    assert.equal(RECRUITMENT_SCHEMA_VERSION, 4);
+    assert.deepEqual(database.healthCheck(), { ok: true, schemaVersion: 4 });
     const migrated = raw.prepare("SELECT * FROM recruitment_applications ORDER BY application_id").all();
     migrated.forEach((row, index) => {
       const { team_decision, team_decided_at, invitation_code, ...original } = row;

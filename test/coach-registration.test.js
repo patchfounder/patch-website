@@ -10,6 +10,7 @@ import multer from "multer";
 
 import { createCoachRegistrationRuntime } from "../server/coach-registration.js";
 import { createCoachContactCard } from "../server/coach-registration-vcf.js";
+import { isCoachRegistrationTimeZone } from "../public/coach-registration/time-zone.js";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489", "hex");
 const ORIGIN = "https://www.patch.app";
@@ -21,6 +22,7 @@ const env = {
 function details(overrides = {}) {
   return {
     requestId: randomUUID(), firstName: "Alex", surname: "Morgan", email: "alex@example.test", phone: "+44 7700 900123", linkedin: "www.example.test/profile",
+    workingTimeZone: "Europe/London", timeZoneConfirmed: "true",
     availability: JSON.stringify([{ day: "Monday", slots: [{ start: "09:00", end: "12:00" }] }]), ...overrides,
   };
 }
@@ -35,7 +37,7 @@ function form(input, photo = null) {
 async function fixture(options = {}) {
   const backend = [];
   const email = [];
-  const backendHandler = options.backendHandler || (() => new Response(JSON.stringify({ status: "created", coachId: "C043", profileId: "coach-registration-fixture", workingTimeZone: "Europe/London" }), { status: 201 }));
+  const backendHandler = options.backendHandler || ((_url, request) => new Response(JSON.stringify({ status: "created", coachId: "C043", profileId: "coach-registration-fixture", workingTimeZone: JSON.parse(request.body).workingTimeZone }), { status: 201 }));
   const emailHandler = options.emailHandler || (() => ({ data: { id: "fixture-provider-id" } }));
   const runtime = createCoachRegistrationRuntime({
     env: { ...env, ...options.env }, databasePath: options.dataRoot ? undefined : ":memory:", dataRoot: options.dataRoot,
@@ -372,5 +374,49 @@ test("international WhatsApp numbers pass through unchanged to the profile, conf
     assert.equal(invalid.status, 400);
     assert.match(invalid.body.message, /WhatsApp number/);
     assert.equal(f.backend.length, 3, "an invalid number never reaches the account endpoint");
+  } finally { await f.close(); }
+});
+
+test("the confirmed named zone reaches account creation and Patrick's Training handover", async () => {
+  for (const workingTimeZone of ["Europe/London", "Asia/Phnom_Penh", "America/New_York"]) {
+    const f = await fixture();
+    try {
+      const input = details({ workingTimeZone });
+      assert.equal((await f.submit(input)).body.ok, true);
+      const saved = JSON.parse(f.backend[0][1].body);
+      assert.equal(saved.workingTimeZone, workingTimeZone);
+      assert.equal(saved.timeZoneConfirmed, true);
+      assert.ok(f.email[0][0].text.includes(`Coach-confirmed time zone: ${workingTimeZone}`));
+      assert.ok(f.email[0][0].text.includes(`Weekly availability (${workingTimeZone}):`));
+      assert.equal((await f.submit({ ...input, workingTimeZone: "Europe/Madrid" })).status, 409);
+      assert.equal(f.backend.length, 1);
+      assert.equal(f.email.length, 1);
+    } finally { await f.close(); }
+  }
+});
+
+test("a missing confirmation, country, abbreviation or fixed offset cannot create an account", async () => {
+  for (const change of [
+    { workingTimeZone: "" }, { workingTimeZone: "Cambodia" }, { workingTimeZone: "GMT" },
+    { workingTimeZone: "+07:00" }, { workingTimeZone: "UTC+7" }, { workingTimeZone: "Etc/GMT-7" },
+    { workingTimeZone: "Asia/Not_A_Zone" }, { timeZoneConfirmed: "false" }, { timeZoneConfirmed: "" },
+  ]) {
+    const f = await fixture();
+    try {
+      assert.equal((await f.submit(details(change))).status, 400);
+      assert.equal(f.backend.length, 0);
+      assert.equal(f.email.length, 0);
+    } finally { await f.close(); }
+  }
+  assert.equal(isCoachRegistrationTimeZone(" Europe/London "), false);
+});
+
+test("a backend that substitutes London for the confirmed zone cannot produce a success or handover email", async () => {
+  const f = await fixture({ backendHandler: () => new Response(JSON.stringify({
+    status: "created", coachId: "C043", profileId: "fixture", workingTimeZone: "Europe/London",
+  }), { status: 201 }) });
+  try {
+    assert.equal((await f.submit(details({ workingTimeZone: "Asia/Phnom_Penh" }))).status, 503);
+    assert.equal(f.email.length, 0);
   } finally { await f.close(); }
 });

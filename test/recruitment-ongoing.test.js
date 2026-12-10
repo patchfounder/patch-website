@@ -112,7 +112,7 @@ async function fixture({ migrate = false } = {}) {
 test("schema 3 converts only the existing current intake in place and preserves every card and audio", async () => {
   const f = await fixture({ migrate: true });
   try {
-    assert.deepEqual(f.database.healthCheck(), { ok: true, schemaVersion: 3 });
+    assert.deepEqual(f.database.healthCheck(), { ok: true, schemaVersion: 4 });
     const migrated = f.raw.prepare("SELECT * FROM recruitment_cohorts ORDER BY cohort_id").all();
     migrated.forEach((row, index) => {
       const { always_open, password_revision, ...preserved } = row;

@@ -1,5 +1,7 @@
 # Website recruitment backend
 
+The approved Codex chat-review extension is documented in `docs/recruitment-review-workflow.md`. It is a local build until separately released and connected. Its reservations block competing legacy decisions for those exact applications; the unreserved reviewer flows documented below remain the current fallback. The canonical operating process lives in Coaches/Recruitment.
+
 This directory is a deliberately small, Website-only recruitment backend. It has no runtime, build-time, filesystem, database, network, or deployment dependency on any other Patch application.
 
 The separately approved Coach registration feature is the sole network exception: `/coach-registration/` submits through the Website server to the dedicated Patch OS registration endpoint. It does not share databases, volumes, source imports or credentials with other features. The recruitment assessment/application workflow below remains Website-only and unchanged. See `docs/coach-registration-backend.md` for the registration contract and release record.

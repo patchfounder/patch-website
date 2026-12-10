@@ -1,5 +1,13 @@
 # Coach registration backend contract
 
+## Coach-confirmed time-zone correction — 15 November 2026
+
+**Local implementation only; commit, push and deployment remain pending.** The prior live flow displayed London time and forced every registration to `Europe/London`, without asking the Coach. The scoped correction adds `workingTimeZone` and explicit `timeZoneConfirmed=true` to registration. A valid detected IANA location is only a starting value; the confirmation remains unchecked and changing the field clears it. If detection is unavailable or only UTC, the Coach must enter a named location. Review shows the same zone beside local availability.
+
+Both servers reject missing confirmation, countries, abbreviations and fixed offsets. New accounts save the existing `workingTimeZone` and `availabilityTimeZone` fields atomically, with `coachRegistration.confirmedWorkingTimeZone` recording the submitted choice. The Website verifies the backend's returned zone before sending its existing Patrick-only registration notification, which now includes that confirmed zone for Training. The current read-only `read_coach_profile` MCP exposes the saved zone without new scopes. Existing valid profiles and schedules are not changed; a retry reports the actual saved zone and never restores a default over a later edit. A changed-zone retry conflicts instead of creating another account.
+
+Release must coordinate the Website form/runtime and Patch registration service/MCP contract. Existing open legacy registrations lack confirmation and must be reconciled before cutover; do not invent confirmation, unlock a pending request, create replacement registrations or replay emails. The historical receipts and release records below remain unchanged. No automatic Academy integration or migration of existing Coaches is included.
+
 Local implementation approved on 16 October 2026. This document describes the dedicated Patch backend connection; it does not authorize release or production account creation. The registration page in `mockups/coach-registration` remains a browser-only design preview.
 
 **Current status — live release approved:** Patrick subsequently approved finishing the server-to-server connection, configuring its dedicated credentials, committing/pushing/deploying both existing services, and enabling VCF confirmation email to `patrick@patch.app`. The earlier local-only handoff below is historical and superseded only for this bounded registration release. The production page is now implemented in `public/coach-registration/`; the original mockup remains a separate design artifact.
@@ -44,6 +52,8 @@ The JSON body is bounded to 16 KiB:
   "email": "alex.morgan@example.test",
   "phone": "+44 7700 900123",
   "linkedin": "https://www.linkedin.com/in/alex-morgan-example",
+  "workingTimeZone": "Asia/Phnom_Penh",
+  "timeZoneConfirmed": true,
   "availability": [
     { "day": "Monday", "slots": [
       { "start": "09:00", "end": "12:00" },
@@ -53,7 +63,7 @@ The JSON body is bounded to 16 KiB:
 }
 ```
 
-The requested account password and `Europe/London` defaults are set inside the Patch backend, not supplied by the browser. Unspecified weekdays/slots are empty. Availability uses the existing Patch format: Monday–Friday, up to three ranges per day, 06:00–22:00, 15-minute increments, and a minimum 15-minute gap between ranges.
+The requested initial account password remains server-controlled. The named IANA `workingTimeZone` is required and must be explicitly confirmed; it is also used for `availabilityTimeZone`. Unspecified weekdays/slots are empty. Availability uses the existing Patch format: Monday–Friday, up to three ranges per day, 06:00–22:00, 15-minute increments, and a minimum 15-minute gap between ranges. Local ranges are retained as entered, without shifting them to London time.
 
 The contact-card photo is deliberately absent from this request. The Website will use it only to generate the emailed VCF, without adding it to the Coach profile.
 
@@ -64,7 +74,7 @@ Success returns only registration metadata:
   "status": "created",
   "coachId": "C001",
   "profileId": "coach-registration-example-uuid",
-  "workingTimeZone": "Europe/London"
+  "workingTimeZone": "Asia/Phnom_Penh"
 }
 ```
 

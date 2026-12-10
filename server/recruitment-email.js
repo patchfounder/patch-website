@@ -105,6 +105,24 @@ function safeEmailError(error) {
   return String(error?.message || error?.name || error || "Outcome email failed.").slice(0, 1000);
 }
 
+// Chat-only composer. Keep existing mailto/team templates unchanged.
+export function createRecruitmentGmailDraft(application, decision, bookingUrl = DEFAULT_BOOKING_URL) {
+  if (!["pass", "fail"].includes(decision)) throw new Error("Invalid chat decision.");
+  const to = String(application.email || "").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || /[\r\n]/.test(application.fullName || "")) throw new Error("Invalid applicant contact.");
+  const content = outcomeContent({ ...application, decision }, bookingUrl);
+  if (decision === "pass") {
+    const url = new URL(bookingUrl);
+    if (url.protocol !== "https:" || url.username || url.password) throw new Error("Invalid interview URL.");
+    content.html = content.html.replace(
+      `<a href="${escapeHtml(bookingUrl)}" style="color:#008299;text-decoration:underline;${EMAIL_TEXT_STYLE}">Book your interview</a>`,
+      `<a href="${escapeHtml(bookingUrl)}">${escapeHtml(bookingUrl)}</a>`,
+    );
+    content.text = content.text.slice(0, -PATRICK_SIGNATURE_TEXT.length) + `Kind regards,\nPatrick\n\n${PATRICK_SIGNATURE_TEXT}`;
+  }
+  return Object.freeze({ from: "patrick@patch.app", to, ...content });
+}
+
 export function createRecruitmentEmailSender(options = {}) {
   const apiKey = String(options.apiKey ?? process.env.RESEND_API_KEY ?? "").trim();
   const from = String(options.from ?? process.env.RECRUITMENT_EMAIL_FROM ?? "").trim();

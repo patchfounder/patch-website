@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { chmodSync, existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { initializeChatReviewSchema, createChatReviewStore } from "./recruitment-chat-review.js";
 
-export const RECRUITMENT_SCHEMA_VERSION = 3;
+export const RECRUITMENT_SCHEMA_VERSION = 4;
 
 export class RecruitmentDatabaseError extends Error {
   constructor(message, code = "database_error", statusCode = 500) {
@@ -191,6 +192,7 @@ export function createRecruitmentDatabase(options = {}) {
       // opening date, every application and private audio storage reference.
       database.prepare("UPDATE recruitment_cohorts SET always_open = 1 WHERE slot = 'current'").run();
     }
+    initializeChatReviewSchema(database);
     database.exec(`PRAGMA user_version = ${RECRUITMENT_SCHEMA_VERSION}`);
   });
   for (const privatePath of [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]) {
@@ -220,6 +222,8 @@ export function createRecruitmentDatabase(options = {}) {
     return cohortFromRow(database.prepare(`${cohortSelect} WHERE c.slot = ?`).get(slot));
   }
 
+  const chatReviews = createChatReviewStore({ database, getApplication, transaction });
+
   function assertWindowControlsEnabled() {
     if (getCohortBySlot("current")?.alwaysOpen) {
       throw new RecruitmentDatabaseError(
@@ -228,6 +232,7 @@ export function createRecruitmentDatabase(options = {}) {
         409,
       );
     }
+    chatReviews.assertNoUnfinishedReviews();
   }
 
   function changeApplicantPassword(input) {
@@ -797,6 +802,7 @@ export function createRecruitmentDatabase(options = {}) {
 
   function decideApplication(applicationId, decision, reviewedAt) {
     return transaction(database, () => {
+      chatReviews.assertNoActiveReview(applicationId);
       const existing = getApplication(applicationId);
       if (!existing) {
         throw new RecruitmentDatabaseError("Application not found.", "application_missing", 404);
@@ -957,6 +963,7 @@ export function createRecruitmentDatabase(options = {}) {
 
   return Object.freeze({
     databasePath,
+    chatReviews,
     getCohortById,
     getCohortBySlot,
     listCohorts,

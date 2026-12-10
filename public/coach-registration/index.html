@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./registration.css" />
-    <script src="./registration.js" defer></script>
+    <script src="./registration.js" type="module"></script>
   </head>
   <body class="registration-page">
     <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -57,6 +57,9 @@
                 <label class="field">Email address<input name="email" id="email" maxlength="254" type="email" autocomplete="email" placeholder="you@example.com" required /></label>
                 <label class="field">WhatsApp number<input name="phone" id="phone" maxlength="60" type="tel" autocomplete="tel" placeholder="Please include the country code." required /></label>
                 <label class="field field-wide">LinkedIn profile URL<input name="linkedin" id="linkedin" maxlength="2048" type="text" inputmode="url" autocomplete="url" placeholder="www.linkedin.com/in/your-name" required /></label>
+                <label class="field field-wide">Time zone<input name="workingTimeZone" id="workingTimeZone" maxlength="100" list="coach-time-zones" autocomplete="off" placeholder="Asia/Phnom_Penh" aria-describedby="time-zone-help" required /><span id="time-zone-help">Check the detected time zone or choose the location you will coach from. Enter your availability in this local time.</span></label>
+                <datalist id="coach-time-zones"></datalist>
+                <label class="field-wide"><input type="checkbox" name="timeZoneConfirmed" id="timeZoneConfirmed" required /> I confirm this is the time zone I will coach from.</label>
               </div>
               <div class="photo-section">
                 <div class="photo-copy"><h3>Contact card photo</h3><p>This will only be used for your contact card.</p></div>
@@ -72,7 +75,7 @@
             <section class="form-card availability-card" aria-labelledby="availability-title">
               <div class="section-heading"><span class="section-number">02</span><h2 id="availability-title">Your availability</h2></div>
               <p class="section-description">Choose your usual availability from Monday to Friday. You can change your availability later in the Patch app.</p>
-              <div class="availability-meta"><span class="timezone"><svg class="icon"><use href="#clock" /></svg> London time <span class="timezone-season">GMT / BST</span></span><span id="hours-summary" aria-live="polite">No times added</span></div>
+              <div class="availability-meta"><span class="timezone"><svg class="icon"><use href="#clock" /></svg><span id="availability-time-zone">Choose your time zone above</span></span><span id="hours-summary" aria-live="polite">No times added</span></div>
               <div id="availability-days"></div>
               <p class="field-error availability-error" id="availability-error" role="alert" hidden></p>
             </section>
@@ -98,7 +101,7 @@
       <section class="form-card review-card" id="review-stage" aria-labelledby="review-title" hidden>
         <div class="review-intro"><div><p class="eyebrow">Final review</p><h2 id="review-title" tabindex="-1">Check your registration.</h2><p>Check your details and weekly availability before creating your account.</p></div><div class="review-portrait" id="review-portrait"><svg class="icon"><use href="#contact" /></svg></div></div>
         <dl class="review-details" id="review-details"></dl>
-        <div class="review-availability"><div class="review-availability-heading"><h3>Weekly availability</h3><span class="timezone"><svg class="icon"><use href="#clock" /></svg> London time</span></div><div id="review-times"></div></div>
+        <div class="review-availability"><div class="review-availability-heading"><h3>Weekly availability</h3><span class="timezone"><svg class="icon"><use href="#clock" /></svg><span id="review-time-zone"></span></span></div><div id="review-times"></div></div>
         <div class="review-note"><svg class="icon"><use href="#mail" /></svg><p>Patrick will receive a confirmation email with your contact card attached.</p></div>
         <p class="submission-message" id="submission-message" role="status" tabindex="-1" hidden></p>
         <div class="review-actions"><button type="button" class="button button-outline" id="edit-registration"><svg class="icon"><use href="#arrow-left" /></svg> Go back</button><button type="button" class="button button-primary" id="create-account">Create account <svg class="icon"><use href="#arrow-right" /></svg></button></div>

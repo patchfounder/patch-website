@@ -1,3 +1,5 @@
+import { isCoachRegistrationTimeZone, detectedCoachTimeZone } from './time-zone.js';
+
 (() => {
   'use strict';
 
@@ -5,8 +7,27 @@
   const availability = days.map(() => []);
   const form = document.querySelector('#registration-form');
   const dayContainer = document.querySelector('#availability-days');
-  const fieldNames = ['firstName', 'surname', 'email', 'phone', 'linkedin'];
-  const values = () => Object.fromEntries(fieldNames.map((name) => [name, form.elements[name].value.trim()]));
+  const fieldNames = ['firstName', 'surname', 'email', 'phone', 'linkedin', 'workingTimeZone'];
+  const values = () => ({
+    ...Object.fromEntries(fieldNames.map((name) => [name, form.elements[name].value.trim()])),
+    timeZoneConfirmed: form.elements.timeZoneConfirmed.checked,
+  });
+  const zoneField = form.elements.workingTimeZone;
+  // Detection is only a starting value. Confirmation is always unchecked.
+  zoneField.value = zoneField.value || detectedCoachTimeZone();
+  form.elements.timeZoneConfirmed.checked = false;
+  let zoneOptions = [];
+  try { zoneOptions = Intl.supportedValuesOf('timeZone'); } catch { /* Manual IANA entry works without the list API. */ }
+  [...new Set([zoneField.value, ...zoneOptions])].filter(isCoachRegistrationTimeZone).forEach((zone) => {
+    const option = document.createElement('option');
+    option.value = zone;
+    document.querySelector('#coach-time-zones').append(option);
+  });
+  function updateTimeZoneLabel() {
+    document.querySelector('#availability-time-zone').textContent = isCoachRegistrationTimeZone(zoneField.value.trim())
+      ? zoneField.value.trim() : 'Choose your time zone above';
+  }
+  updateTimeZoneLabel();
   let portraitUrl = '';
   let photoName = '';
   let photoBlob = null;
@@ -206,6 +227,10 @@
       event.target.setCustomValidity('');
       updateContactPreview();
     }
+    if (event.target === zoneField) {
+      form.elements.timeZoneConfirmed.checked = false;
+      updateTimeZoneLabel();
+    }
   });
 
   document.querySelector('#choose-photo').addEventListener('click', () => document.querySelector('#photo').click());
@@ -305,6 +330,7 @@
       const field = form.elements[name];
       field.setCustomValidity(data[name] ? '' : 'Please complete this field.');
     }
+    zoneField.setCustomValidity(isCoachRegistrationTimeZone(data.workingTimeZone) ? '' : 'Choose a named time zone, such as Asia/Phnom_Penh.');
     try {
       const address = new URL(/^www\./i.test(data.linkedin) ? `https://${data.linkedin}` : data.linkedin);
       if (!['http:', 'https:'].includes(address.protocol) || !address.hostname || address.username || address.password) throw new Error('invalid');
@@ -354,6 +380,7 @@
       ['Email address', data.email],
       ['WhatsApp number', data.phone],
       ['LinkedIn profile URL', data.linkedin],
+      ['Confirmed time zone', data.workingTimeZone],
       ['Contact card photo', portraitUrl ? photoName : 'No photo selected'],
     ].forEach(([label, value]) => {
       const row = document.createElement('div');
@@ -366,6 +393,7 @@
     });
     portraitContents(document.querySelector('#review-portrait'), `${Array.from(data.firstName)[0] || ''}${Array.from(data.surname)[0] || ''}`.toUpperCase());
     const times = document.querySelector('#review-times');
+    document.querySelector('#review-time-zone').textContent = data.workingTimeZone;
     times.replaceChildren();
     availability.forEach((slots, day) => {
       if (!slots.length) return;
