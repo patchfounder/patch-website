@@ -20,6 +20,7 @@ import { createCoachRegistrationRuntime } from "./coach-registration.js";
 import { createInvitationRequests } from "./invitation-requests.js";
 import { createRecruitmentService } from "./recruitment-service.js";
 import { createInvitationCodeValidator } from "./invitation-code-validation.js";
+import { mountCoachOpportunityRoute } from "./coach-opportunity.js";
 import { createRecruitmentMonitor, mountRecruitmentMonitorRoutes } from "./recruitment-monitor.js";
 import {
   createRecruitmentStorage,
@@ -175,6 +176,8 @@ export function mountRecruitmentRoutes(app, options) {
   if (!app || !express || !multer || !service || !cookieCodec) {
     throw new Error("Express, Multer, service, and cookie codec are required.");
   }
+
+  mountCoachOpportunityRoute(app, { env: options.env || process.env });
 
   const reviewerTtlMinutes = safeReviewerSessionMinutes(reviewerSessionMinutes);
   const adminPasswordAuth = createAdminPasswordAuth({ passwordHash: adminPasswordHash, now: reviewerNow });
