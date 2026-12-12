@@ -181,7 +181,8 @@ function createRouteHtml(html, route) {
     throw new Error('Could not find <head> in dist/index.html');
   }
 
-  const headContent = headMatch[1];
+  // Keep the homepage verification tag out of generated route pages.
+  const headContent = headMatch[1].replace(/\s*<meta\s+name="business-profile-verification"[^>]*>/gi, '');
   const cleanHead = removeExistingMeta(headContent);
   const viewportTag =
     '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />';
