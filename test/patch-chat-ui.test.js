@@ -101,8 +101,8 @@ test('chat appears between firms and download and opens a labelled modal with re
   const [heading, copy] = layout.children;
   assert.equal(heading.type, 'div');
   assert.equal(heading.children[0].props.className, 'eyebrow');
-  assert.equal(text(heading.children[0]), 'QUESTIONS ABOUT PATCH');
-  assert.equal(text(heading.children[1]), 'Ask ChatGPT about Patch');
+  assert.equal(text(heading.children[0]), 'QUESTIONS');
+  assert.equal(text(heading.children[1]), 'Ask ChatGPT');
   assert.equal(copy.props.className, 'firm-copy');
   assert.equal(text(copy.children[0]), 'Ask how a Patch Call works, how to get started, or which plan suits you.');
   const [trigger] = nodes(tree, node => node.props['aria-haspopup'] === 'dialog');

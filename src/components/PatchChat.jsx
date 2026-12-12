@@ -189,8 +189,8 @@ export default function PatchChat() {
     <section className="section patch-chat-section" id="ask-chatgpt">
       <div className="page-shell firm-layout">
         <div>
-          <p className="eyebrow">QUESTIONS ABOUT PATCH</p>
-          <h2>Ask ChatGPT about Patch</h2>
+          <p className="eyebrow">QUESTIONS</p>
+          <h2>Ask ChatGPT</h2>
         </div>
         <div className="firm-copy">
           <p>Ask how a Patch Call works, how to get started, or which plan suits you.</p>
@@ -205,7 +205,7 @@ export default function PatchChat() {
         onClose={finishClosing} onKeyDown={containDialogFocus}>
         <div className="patch-chat-panel">
           <header className="patch-chat-header">
-            <h2 id={headingId}>Ask ChatGPT about Patch</h2>
+            <h2 id={headingId}>Ask ChatGPT</h2>
             <button type="button" className="patch-chat-close" aria-label="Close chat" ref={closeRef}
               onClick={() => dialogRef.current?.close()}>
               <span aria-hidden="true">×</span>
