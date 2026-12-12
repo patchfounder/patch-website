@@ -8,6 +8,7 @@ import Testimonials from './components/Testimonials.jsx';
 import Pricing from './components/Pricing.jsx';
 import Vision from './components/Vision.jsx';
 import FirmEnquiries from './components/FirmEnquiries.jsx';
+import PatchChat from './components/PatchChat.jsx';
 import AppDownloadCTA from './components/AppDownloadCTA.jsx';
 import Footer from './components/Footer.jsx';
 
@@ -32,6 +33,7 @@ export default function App() {
         <Pricing />
         <Vision />
         <FirmEnquiries />
+        <PatchChat />
         <AppDownloadCTA />
       </main>
       <Footer />

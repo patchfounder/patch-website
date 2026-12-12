@@ -3235,9 +3235,13 @@ p {
   transform: translateX(2px);
 }
 
+.vision-section,
+.patch-chat-section {
+  background: #f5f5f2;
+}
+
 .vision-section {
   padding-top: 59px;
-  background: #f5f5f2;
 }
 
 .vision-heading {
@@ -3344,7 +3348,8 @@ p {
   font-size: 0.72rem;
 }
 
-.firm-section {
+.firm-section,
+.patch-chat-section {
   padding-top: 59px;
 }
 
@@ -4315,6 +4320,7 @@ p {
   .stats-section,
   .vision-section,
   .firm-section,
+  .patch-chat-section,
   .pricing-section,
   .final-cta {
     padding-top: 42px;

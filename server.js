@@ -7,6 +7,7 @@ import { createTrainingMeetingsRouter } from './server/training-meetings.js';
 import { createActivationSharedRoomRouter } from './server/activation-shared-room.js';
 import { TRAINING_STAGES } from './src/training-stages.js';
 import { retireTrainingPages } from './server/training-page-retirement.js';
+import { createPatchChatRouter } from './server/patch-chat.js';
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 const isProduction = process.env.NODE_ENV === 'production';
@@ -29,6 +30,7 @@ const runtimeEnv = {
 // Mount before the Website's static SPA fallback without changing Recruitment.
 const app = express();
 app.use(retireTrainingPages);
+app.use('/api/patch-chat', createPatchChatRouter({ env: runtimeEnv }));
 for (const stage of TRAINING_STAGES) {
   app.use(stage.apiPath, createActivationSharedRoomRouter({ env: runtimeEnv, projectRoot, stageCode: stage.code }));
 }
