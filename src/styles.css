@@ -3287,6 +3287,11 @@ p {
   font-weight: 500;
 }
 
+.vision-founder a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 .vision-founder span {
   color: var(--grey);
   font-size: 0.78rem;

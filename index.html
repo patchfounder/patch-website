@@ -5,6 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="business-profile-verification" content="h7NqgBYTPA6NoETLBXxQZ73ejWeGaSn-rGlcsL1bsGM">
     <title>Patch</title>
+    <script type="application/ld+json" id="patch-founder-identity">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://www.patch.app/#organization",
+            "name": "Patch App",
+            "legalName": "Patch App LLC",
+            "url": "https://www.patch.app/",
+            "founder": { "@id": "https://www.patch.app/#patrick-beattie" }
+          },
+          {
+            "@type": "Person",
+            "@id": "https://www.patch.app/#patrick-beattie",
+            "name": "Patrick Beattie",
+            "jobTitle": "Founder and CEO",
+            "worksFor": { "@id": "https://www.patch.app/#organization" },
+            "url": "https://www.patch.app/#our-vision",
+            "image": "https://www.patch.app/patrickbeattie.jpg",
+            "sameAs": "https://www.linkedin.com/in/pcbeattie"
+          }
+        ]
+      }
+    </script>
     <meta
       name="description"
       content="The app that puts a speaking coach in your pocket, designed for high-performance lawyers."
