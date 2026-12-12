@@ -1,7 +1,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import express from 'express';
 
 import { createRecruitmentRuntime } from './server/app.js';
+import { createPatchChatRouter } from './server/patch-chat.js';
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 const isProduction = process.env.NODE_ENV === 'production';
@@ -20,7 +22,10 @@ const runtimeEnv = {
     process.env.RECRUITMENT_REVIEWER_SECRET || (isProduction ? '' : 'LOCALREVIEW1'),
 };
 
+const app = express();
+app.use('/api/patch-chat', createPatchChatRouter({ env: runtimeEnv }));
 const runtime = await createRecruitmentRuntime({
+  app,
   env: runtimeEnv,
   projectRoot,
   staticDirectory: isProduction ? path.join(projectRoot, 'dist') : '',

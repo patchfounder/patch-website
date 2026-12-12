@@ -1,0 +1,256 @@
+@media (min-width: 561px) {
+  .patch-chat-section {
+    scroll-margin-top: 90px;
+  }
+}
+
+.patch-chat-section .patch-chat-trigger {
+  max-width: 100%;
+  padding: 0 0 0.3rem;
+  background: transparent;
+  color: var(--black);
+  text-align: left;
+  cursor: pointer;
+}
+
+.patch-chat-trigger > span {
+  flex-shrink: 0;
+}
+
+.patch-chat-trigger:focus-visible,
+.patch-chat-dialog :focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 3px;
+}
+
+.patch-chat-dialog {
+  position: fixed;
+  inset: calc(var(--patch-chat-viewport-top, 0px) + max(24px, (var(--patch-chat-viewport-height, 100dvh) - 640px) / 2)) 0 auto;
+  width: min(600px, calc(100% - 48px));
+  height: min(640px, calc(var(--patch-chat-viewport-height, 100dvh) - 48px));
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--white);
+  color: var(--black);
+  box-shadow: var(--shadow);
+}
+
+.patch-chat-dialog::backdrop {
+  background: rgb(0 0 0 / 36%);
+}
+
+.patch-chat-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.patch-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.patch-chat-header h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 4.5vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.patch-chat-close {
+  display: grid;
+  flex: 0 0 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--black);
+  font-size: 1.35rem;
+  cursor: pointer;
+}
+
+.patch-chat-transcript {
+  min-height: 0;
+  padding: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.patch-chat-transcript:focus-visible {
+  outline-offset: -3px;
+}
+
+.patch-chat-starters {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.patch-chat-starters button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--black);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.patch-chat-starters button:hover,
+.patch-chat-close:hover {
+  background: var(--soft-blue);
+}
+
+.patch-chat-message {
+  width: fit-content;
+  max-width: 90%;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--soft);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.patch-chat-message--user {
+  margin-left: auto;
+  background: var(--soft-blue);
+}
+
+.patch-chat-message a {
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.patch-chat-message strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.8125rem;
+}
+
+.patch-chat-message p,
+.patch-chat-status p {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.patch-chat-composer {
+  display: grid;
+  gap: 8px;
+  padding: 12px 24px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.patch-chat-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.patch-chat-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.patch-chat-field textarea {
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  resize: none;
+  border: 1px solid #a6b2b7;
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--black);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.patch-chat-send {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--navy);
+  color: var(--white);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.patch-chat-send:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.patch-chat-send:not(:disabled):hover {
+  background: #052947;
+}
+
+.patch-chat-status,
+.patch-chat-note {
+  margin: 0;
+  color: var(--grey);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.patch-chat-status button {
+  min-height: 44px;
+  padding: 4px 0;
+  background: transparent;
+  color: var(--navy);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .patch-chat-dialog {
+    inset: var(--patch-chat-viewport-top, 0px) 0 auto;
+    width: 100%;
+    height: var(--patch-chat-viewport-height, 100dvh);
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .patch-chat-header,
+  .patch-chat-transcript,
+  .patch-chat-composer {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  .patch-chat-header {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: 8px;
+  }
+
+  .patch-chat-composer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
