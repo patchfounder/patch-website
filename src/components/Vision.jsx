@@ -1,3 +1,18 @@
+function FounderProfile() {
+  return (
+    <aside className="vision-founder">
+      <img src="/patrickbeattie.jpg" alt="Patrick Beattie, Founder and CEO of Patch" />
+      <div>
+        <strong><a href="https://www.linkedin.com/in/pcbeattie" rel="me">Patrick Beattie</a></strong>
+        <span>Founder &amp; CEO</span>
+        <a className="vision-founder-portrait-link" href="https://www.patch.app/founder/">
+          https://www.patch.app/founder/
+        </a>
+      </div>
+    </aside>
+  );
+}
+
 export default function Vision() {
   return (
     <section className="section vision-section" id="our-vision" aria-labelledby="vision-title">
@@ -23,13 +38,7 @@ export default function Vision() {
             </p>
           </div>
 
-          <aside className="vision-founder">
-            <img src="/patrickbeattie.jpg" alt="Patrick Beattie, Founder and CEO of Patch" />
-            <div>
-              <strong>Patrick Beattie</strong>
-              <span>Founder &amp; CEO</span>
-            </div>
-          </aside>
+          <FounderProfile />
 
           <div className="vision-copy vision-mobile-broadway-copy">
             <p>
@@ -68,13 +77,7 @@ export default function Vision() {
         </div>
 
         <div className="vision-editorial">
-          <aside className="vision-founder">
-            <img src="/patrickbeattie.jpg" alt="Patrick Beattie, Founder and CEO of Patch" />
-            <div>
-              <strong>Patrick Beattie</strong>
-              <span>Founder &amp; CEO</span>
-            </div>
-          </aside>
+          <FounderProfile />
 
           <div className="vision-copy">
             <p>

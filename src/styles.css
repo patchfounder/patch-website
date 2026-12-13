@@ -3469,6 +3469,19 @@ p {
   font-weight: 500;
 }
 
+.vision-founder a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.vision-founder-portrait-link {
+  align-self: flex-start;
+  margin-top: 0.5rem;
+  color: var(--navy);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
 .vision-founder span {
   color: var(--grey);
   font-size: 0.78rem;
