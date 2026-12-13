@@ -1,7 +1,7 @@
 export default function Footer({
   hideColumns = false,
   logoSrc = '/patch-logo-2.png',
-  onDownloadClick,
+  downloadHref = '#download',
 }) {
   return (
     <footer className={`site-footer ${hideColumns ? 'site-footer-compact' : ''}`}>
@@ -21,7 +21,7 @@ export default function Footer({
             <div>
               <strong>Product</strong>
               <a href="#product">How it works</a>
-              <a href="#download" onClick={onDownloadClick}>
+              <a href={downloadHref}>
                 The app
               </a>
               <a href="#pricing">Pricing</a>

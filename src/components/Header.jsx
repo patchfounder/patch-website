@@ -6,7 +6,7 @@ const DEFAULT_NAVIGATION = [
 ];
 
 export default function Header({
-  onDownloadClick,
+  downloadHref,
   navigation = DEFAULT_NAVIGATION,
   logoHref = '#top',
   showDownload = true,
@@ -31,7 +31,7 @@ export default function Header({
 
         {showDownload && (
           <div className="nav-actions">
-            <a className="nav-cta" href="#download" onClick={onDownloadClick}>
+            <a className="nav-cta" href={downloadHref}>
               <span>Download</span>
               <span className="nav-cta-arrow" aria-hidden="true">
                 →

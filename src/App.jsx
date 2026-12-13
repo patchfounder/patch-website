@@ -12,30 +12,27 @@ import PatchChat from './components/PatchChat.jsx';
 import AppDownloadCTA from './components/AppDownloadCTA.jsx';
 import Footer from './components/Footer.jsx';
 
+const APP_STORE_URL = 'https://apps.apple.com/gb/app/patch/id6806283919';
+
 export default function App() {
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
 
-  const openDownloadModal = (event) => {
-    event.preventDefault();
-    setIsDownloadModalOpen(true);
-  };
-
   return (
     <>
-      <Header onDownloadClick={openDownloadModal} />
+      <Header downloadHref={APP_STORE_URL} />
       <main>
-        <Hero onDownloadClick={openDownloadModal} />
+        <Hero downloadHref={APP_STORE_URL} />
         <ProductShowcase />
         <WhyPatch />
         <Stats />
         <Testimonials />
-        <Pricing onDownloadClick={openDownloadModal} />
+        <Pricing downloadHref={APP_STORE_URL} />
         <Vision />
         <FirmEnquiries />
         <PatchChat />
-        <AppDownloadCTA onDownloadClick={openDownloadModal} />
+        <AppDownloadCTA downloadHref={APP_STORE_URL} />
       </main>
-      <Footer onDownloadClick={openDownloadModal} />
+      <Footer downloadHref={APP_STORE_URL} />
       {isDownloadModalOpen && (
         <div
           className="download-modal"

@@ -20,7 +20,7 @@ const plans = [
   },
 ];
 
-export default function Pricing({ onDownloadClick }) {
+export default function Pricing({ downloadHref }) {
   return (
     <section className="section pricing-section" id="pricing">
       <div className="page-shell">
@@ -38,7 +38,7 @@ export default function Pricing({ onDownloadClick }) {
                 <span>/month</span>
               </div>
               <p className="plan-note">{plan.note}</p>
-              <a className="pricing-cta" href="#download" onClick={onDownloadClick}>
+              <a className="pricing-cta" href={downloadHref}>
                 <span className="pricing-cta-copy">
                   <strong>Download to try</strong>
                   <small>Visit the App Store</small>
