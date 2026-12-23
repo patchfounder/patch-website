@@ -2,6 +2,15 @@
 
 These instructions govern every task, agent, subagent, tool, script, command, and process used for recruitment work in `/Users/patrick/Desktop/Patch/Website`.
 
+## EXPLICIT BOUNDED COACH REGISTRATION RESTORATION
+
+Patrick explicitly authorised: "Yes, restore the existing Website-to-Patch OS connection unchanged, solely for coach registration. Don't change Patch OS or the homepage. Commit, push, and deploy, and tell me when it's working."
+
+- This permits restoring the existing Website registration page, its dedicated server modules and unchanged registration connection, directly related tests, and the minimal Website runtime mount/lifecycle hook. It is a narrow exception to the network-dependency prohibition below, not permission for broader integration work.
+- Preserve the current homepage and `/application/` implementation. Do not merge or deploy the older recruitment branch wholesale.
+- Do not access or modify Patch OS files, code, configuration, deployments, infrastructure or operational data. Do not create live test accounts or send test emails. Verify account/email behaviour only with isolated synthetic fixtures.
+- Commit, push and deploy only this bounded restoration through the existing Website service. Preserve its existing registration configuration unchanged, and report any verification limits truthfully.
+
 ## HARD SAFETY GATE — PATCH OS IS OUT OF SCOPE AND PERMANENTLY READ-ONLY
 
 This gate overrides convenience, inferred permission, implementation approval, and any less-restrictive instruction.
