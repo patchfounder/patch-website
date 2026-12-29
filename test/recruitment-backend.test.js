@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
 import { createSignedCookieCodec } from "../server/recruitment-access.js";
-import { createRecruitmentApp } from "../server/app.js";
+import { createRecruitmentApp, createRecruitmentRuntime } from "../server/app.js";
 import { createRecruitmentDatabase } from "../server/recruitment-db.js";
 import { createRecruitmentService } from "../server/recruitment-service.js";
 import { createRecruitmentStorage, resolveRecruitmentDataRoot } from "../server/recruitment-storage.js";
@@ -13,6 +14,121 @@ import { createRecruitmentStorage, resolveRecruitmentDataRoot } from "../server/
 function temporaryDataRoot(label) {
   return mkdtempSync(path.join(tmpdir(), `patch-website-${label}-`));
 }
+
+test("optional Coach codes follow the existing password gate and reach private reviewer history", async (t) => {
+  const dataRoot = temporaryDataRoot("invitation-http");
+  let now = new Date("2026-09-15T10:00:00.000Z");
+  const runtime = await createRecruitmentRuntime({
+    dataRoot, now: () => now, secureCookies: false,
+    env: {
+      NODE_ENV: "test", RECRUITMENT_COOKIE_SECRET: "synthetic-cookie-secret-32-characters",
+      RECRUITMENT_REVIEWER_SECRET: "INVITATION01",
+    },
+    audioInspector: async () => ({ durationSeconds: 0 }),
+    emailSender: { configured: true, async sendOutcome() { return { ok: true, providerId: "synthetic" }; } },
+  });
+  const server = await new Promise((resolve, reject) => {
+    const listening = runtime.app.listen(0, "127.0.0.1", () => resolve(listening));
+    listening.once("error", reject);
+  });
+  t.after(async () => {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    runtime.close();
+    rmSync(dataRoot, { recursive: true, force: true });
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const json = (name, payload) => fetch(base + name, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  });
+  const { current } = await runtime.service.createAndActivateCohort({
+    slug: "2026-09", displayName: "September 2026", password: "synthetic-cohort-password",
+    opensAt: "2026-09-01T00:00", closesAt: "2026-09-30T23:59",
+  });
+  assert.equal((await (await fetch(base + "/api/recruitment/status")).json()).state, "open");
+  assert.equal((await json("/api/recruitment/unlock", { password: "C045" })).status, 401);
+  const unlock = await json("/api/recruitment/unlock", { password: "synthetic-cohort-password" });
+  assert.equal(unlock.status, 200);
+  const cookie = unlock.headers.get("set-cookie").split(";", 1)[0];
+
+  function submit(codes = [], applicantCookie = cookie) {
+    const body = new FormData();
+    body.append("fullName", "Synthetic Applicant");
+    body.append("email", "synthetic@example.test");
+    body.append("linkedin", "https://www.linkedin.com/in/synthetic-applicant");
+    for (const code of codes) body.append("invitationCode", code);
+    body.append("audio", new Blob(["synthetic audio"], { type: "audio/webm" }), "synthetic.webm");
+    return fetch(base + "/api/recruitment/applications", {
+      method: "POST", headers: applicantCookie ? { Cookie: applicantCookie } : {}, body,
+    });
+  }
+  assert.equal((await submit(["C045"], "")).status, 401);
+  for (const invalid of [["C04X"], ["C0\n45"], ["C0\t45"], ["C045\n"], ["C045\nC046"], ["C04\u00a05"], ["C045", "C046"]]) {
+    const response = await submit(invalid);
+    assert.equal(response.status, 422, JSON.stringify(invalid));
+    assert.equal((await response.json()).code, "invalid_invitation_code");
+  }
+  assert.deepEqual(runtime.database.listAudioStorageKeys(), []);
+  assert.equal(runtime.database.getCohortById(current.cohortId).applicationCount, 0);
+
+  const retry = await submit([" c o45 "]);
+  assert.equal(retry.status, 201);
+  const { application: accepted } = await retry.json();
+  assert.equal(accepted.invitationCode, undefined, "the public receipt exposes no referral data");
+  const noCode = await submit();
+  assert.equal(noCode.status, 201, "there is no requirement to supply an invitation code");
+  assert.equal((await fetch(base + "/api/recruitment/reviewer/state")).status, 401);
+  const exchange = await fetch(base + "/assessment/INVITATION01", { redirect: "manual" });
+  const reviewerCookie = exchange.headers.get("set-cookie").split(";", 1)[0];
+  const reviewer = () => fetch(base + "/api/recruitment/reviewer/state", { headers: { Cookie: reviewerCookie } });
+  const { queue } = await (await reviewer()).json();
+  assert.equal(queue.find(row => row.applicationId === accepted.applicationId).invitationCode, "C045");
+  assert.equal(queue.find(row => row.applicationId !== accepted.applicationId).invitationCode, undefined);
+  await runtime.service.decideApplication(accepted.applicationId, "pass");
+  const { history } = await (await reviewer()).json();
+  assert.equal(history.find(row => row.applicationId === accepted.applicationId).invitationCode, "C045");
+  now = new Date("2026-10-01T12:00:00.000Z");
+  assert.equal((await (await fetch(base + "/api/recruitment/status")).json()).state, "closed");
+  assert.equal((await submit(["C045"])).status, 401);
+  assert.equal((await json("/api/recruitment/unlock", { password: "synthetic-cohort-password" })).status, 403);
+});
+
+test("the optional invitation column migrates a version 1 database without rewriting existing applications", (t) => {
+  const root = temporaryDataRoot("invitation-schema");
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const databasePath = path.join(root, "recruitment.sqlite");
+  let database = createRecruitmentDatabase({ databasePath });
+  database.close();
+  const previous = new DatabaseSync(databasePath);
+  previous.exec(`
+    ALTER TABLE recruitment_applications DROP COLUMN invitation_code;
+    PRAGMA user_version = 1;
+    INSERT INTO recruitment_cohorts VALUES (
+      'old-cohort', '2026-09', 'Old cohort', 'current', '2026-09-01', '2026-10-01',
+      X'00', X'00', '{}', '2026-09-01', '2026-09-01'
+    );
+    INSERT INTO recruitment_applications (
+      application_id, cohort_id, full_name, email, linkedin_url, audio_storage_key,
+      audio_mime_type, audio_file_size, audio_duration_seconds, submitted_at, decision
+    ) VALUES (
+      'legacy-app', 'old-cohort', 'Synthetic Applicant', 'legacy@example.test',
+      'https://www.linkedin.com/in/legacy', '2026-09/legacy.webm', 'audio/webm', 1, 1,
+      '2026-09-02T12:00:00.000Z', 'pass'
+    );
+  `);
+  previous.close();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    database = createRecruitmentDatabase({ databasePath });
+    try {
+      assert.equal(database.healthCheck().schemaVersion, 2);
+      const application = database.getApplication("legacy-app");
+      assert.equal(application.decision, "pass");
+      assert.equal(application.audioStorageKey, "2026-09/legacy.webm");
+      assert.equal(application.invitationCode, undefined);
+    } finally {
+      database.close();
+    }
+  }
+});
 
 test("service preserves only current/previous cohorts and attempts each outcome email once", async () => {
   const dataRoot = temporaryDataRoot("recruitment-core");

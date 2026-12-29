@@ -272,6 +272,7 @@ export function mountRecruitmentRoutes(app, options) {
           fullName: req.body?.fullName,
           email: req.body?.email,
           linkedinUrl: req.body?.linkedinUrl ?? req.body?.linkedin,
+          invitationCode: req.body?.invitationCode,
           // The uploaded container is authoritative; the client value is accepted
           // only as an input-contract field and never used for enforcement/storage.
           audioDurationSeconds: inspectedAudio.durationSeconds,
@@ -478,6 +479,7 @@ export async function createRecruitmentRuntime(options = {}) {
       dataRoot,
       fetchImpl: options.coachRegistrationFetch,
       emailClient: options.coachRegistrationEmailClient,
+      findPassedInvitation: database.findPassedInvitationForRegistration,
     });
     if (
       typeof storage.recoverInterruptedOperations === "function"

@@ -1,4 +1,5 @@
 import { hashCohortPassword, verifyCohortPassword, assertMonthKey, cohortWindowState, normalizeMadridTimestamp } from "./recruitment-access.js";
+import { INVITATION_CODE_ERROR, normalizeInvitationCode } from "../src/recruitment-invitation-code.js";
 
 export class RecruitmentServiceError extends Error {
   constructor(message, code = "recruitment_error", statusCode = 400) {
@@ -91,6 +92,7 @@ function reviewerApplication(application) {
     email: application.email,
     linkedinUrl: application.linkedinUrl,
     linkedin: application.linkedinUrl,
+    ...(application.invitationCode ? { invitationCode: application.invitationCode } : {}),
     audioMimeType: application.audioMimeType,
     audioFileSize: application.audioFileSize,
     audioDurationSeconds: application.audioDurationSeconds,
@@ -240,6 +242,10 @@ export function createRecruitmentService(options = {}) {
     const fullName = requiredText(input.fullName, "Full name", 160);
     const email = normalizeEmail(input.email);
     const linkedinUrl = normalizeLinkedInUrl(input.linkedinUrl);
+    const invitationCode = normalizeInvitationCode(input.invitationCode);
+    if (invitationCode === null) {
+      throw new RecruitmentServiceError(INVITATION_CODE_ERROR, "invalid_invitation_code", 422);
+    }
     const audioDurationSeconds = normalizeDurationSeconds(input.audioDurationSeconds);
     const storedAudio = storage.storeAudio(
       session.cohort.monthKey,
@@ -252,6 +258,7 @@ export function createRecruitmentService(options = {}) {
         fullName,
         email,
         linkedinUrl,
+        invitationCode,
         audioStorageKey: storedAudio.storageKey,
         audioMimeType: storedAudio.mimeType,
         audioFileSize: storedAudio.fileSize,

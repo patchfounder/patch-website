@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { chmodSync, existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
-export const RECRUITMENT_SCHEMA_VERSION = 1;
+export const RECRUITMENT_SCHEMA_VERSION = 2;
 
 export class RecruitmentDatabaseError extends Error {
   constructor(message, code = "database_error", statusCode = 500) {
@@ -42,6 +42,7 @@ function applicationFromRow(row) {
     fullName: row.full_name,
     email: row.email,
     linkedinUrl: row.linkedin_url,
+    ...(row.invitation_code ? { invitationCode: row.invitation_code } : {}),
     audioStorageKey: row.audio_storage_key,
     audioMimeType: row.audio_mime_type,
     audioFileSize: Number(row.audio_file_size || 0),
@@ -70,6 +71,18 @@ function transaction(database, operation) {
       // The original error is the useful failure.
     }
     throw error;
+  }
+}
+
+function linkedInProfile(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || !/^(?:(?:www|[a-z]{2})\.)?linkedin\.com$/.test(url.hostname)
+      || url.username || url.password || url.port) return '';
+    const profile = url.pathname.replace(/\/$/, '');
+    return /^(?:\/in\/[a-z0-9_%-]+|\/pub\/[a-z0-9_%-]+(?:\/[a-z0-9_%-]+)*)$/i.test(profile) ? profile : '';
+  } catch {
+    return '';
   }
 }
 
@@ -131,8 +144,17 @@ export function createRecruitmentDatabase(options = {}) {
       ON recruitment_applications(submitted_at, application_id)
       WHERE decision IS NULL;
 
-    PRAGMA user_version = ${RECRUITMENT_SCHEMA_VERSION};
   `);
+  transaction(database, () => {
+    const columns = database.prepare("PRAGMA table_info(recruitment_applications)").all();
+    if (!columns.some(({ name }) => name === "invitation_code")) {
+      database.exec("ALTER TABLE recruitment_applications ADD COLUMN invitation_code TEXT");
+    }
+    const version = database.prepare("PRAGMA user_version").get().user_version;
+    if (version < RECRUITMENT_SCHEMA_VERSION) {
+      database.exec(`PRAGMA user_version = ${RECRUITMENT_SCHEMA_VERSION}`);
+    }
+  });
   for (const privatePath of [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]) {
     if (!options.database && privatePath !== ":memory:" && existsSync(privatePath)) {
       chmodSync(privatePath, 0o600);
@@ -489,8 +511,8 @@ export function createRecruitmentDatabase(options = {}) {
       INSERT INTO recruitment_applications (
         application_id, cohort_id, full_name, email, linkedin_url,
         audio_storage_key, audio_mime_type, audio_file_size,
-        audio_duration_seconds, submitted_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        audio_duration_seconds, submitted_at, invitation_code
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       applicationId,
       input.cohortId,
@@ -502,6 +524,7 @@ export function createRecruitmentDatabase(options = {}) {
       input.audioFileSize,
       input.audioDurationSeconds,
       input.submittedAt,
+      input.invitationCode || "",
     );
     return getApplication(applicationId);
   }
@@ -509,6 +532,21 @@ export function createRecruitmentDatabase(options = {}) {
   function getApplication(applicationId) {
     return applicationFromRow(database.prepare(`${applicationSelect} WHERE a.application_id = ?`)
       .get(applicationId));
+  }
+
+  function findPassedInvitationForRegistration({ email, linkedin }) {
+    const profile = linkedInProfile(linkedin);
+    if (!profile) return null;
+    // Include passed applications with no code when checking for ambiguity.
+    const matches = database.prepare(`
+      SELECT application_id, linkedin_url, invitation_code
+      FROM recruitment_applications
+      WHERE email = ? AND decision = 'pass'
+    `).all(email).filter(row => linkedInProfile(row.linkedin_url) === profile);
+    if (!matches.some(row => row.invitation_code)) return null;
+    if (matches.length > 1) return { status: 'ambiguous' };
+    const match = matches[0];
+    return { status: 'candidate', applicationId: match.application_id, invitationCode: match.invitation_code };
   }
 
   function listPendingApplications(limit = 500) {
@@ -628,6 +666,7 @@ export function createRecruitmentDatabase(options = {}) {
     activateNext,
     createApplication,
     getApplication,
+    findPassedInvitationForRegistration,
     listPendingApplications,
     listProcessedApplications,
     decideApplication,

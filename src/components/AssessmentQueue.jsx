@@ -106,6 +106,7 @@ export default function AssessmentQueue({
 
   const name = applicationValue(application, 'fullName', 'full_name', 'name') || 'Applicant';
   const email = applicationValue(application, 'email') || 'Email unavailable';
+  const invitationCode = applicationValue(application, 'invitationCode');
   const linkedInValue = applicationValue(
     application,
     'linkedinUrl',
@@ -207,6 +208,12 @@ export default function AssessmentQueue({
               )}
             </dd>
           </div>
+          {invitationCode && (
+            <div>
+              <dt>Invitation code</dt>
+              <dd>{invitationCode}</dd>
+            </div>
+          )}
         </dl>
 
         <section className="assessment-recording" aria-labelledby="assessment-recording-title">

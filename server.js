@@ -4,6 +4,7 @@ import express from 'express';
 
 import { createRecruitmentRuntime } from './server/app.js';
 import { mountCoachOpportunityRoute } from './server/coach-opportunity.js';
+import { mountLegacyApplicationRedirect } from './server/legacy-application-route.js';
 import { createPatchChatRouter } from './server/patch-chat.js';
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -24,6 +25,7 @@ const runtimeEnv = {
 };
 
 const app = express();
+mountLegacyApplicationRedirect(app);
 mountCoachOpportunityRoute(app, { env: runtimeEnv });
 app.use('/api/patch-chat', createPatchChatRouter({ env: runtimeEnv }));
 const runtime = await createRecruitmentRuntime({

@@ -1255,6 +1255,11 @@
 }
 
 @media (max-width: 430px) {
+  .coach-recruitment-ui .coach-gate-form-panel:has(.coach-gate-access-note) {
+    /* Reserve the logo offset, its 44px touch area and 24px of clear space. */
+    padding-top: calc(1.15rem + 44px + 1.5rem);
+  }
+
   .coach-application-page .coach-form-card,
   .coach-application-page .coach-review-card {
     padding: 1.05rem;

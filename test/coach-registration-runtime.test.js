@@ -63,7 +63,7 @@ async function fixture(t, options = {}) {
     },
     coachRegistrationEmailClient: { emails: { async send(...args) {
       emails.push(args);
-      return { data: { id: "runtime-fixture-email" } };
+      return options.sendNotice?.(emails.length) ?? { data: { id: "runtime-fixture-email" } };
     } } },
   });
   server = runtime.app.listen(0, "127.0.0.1");
@@ -152,4 +152,67 @@ test("full Website runtime leaves existing pages available and registration fail
   assert.equal(f.backend.length, 0);
   assert.equal(f.emails.length, 0);
   assert.equal(existsSync(path.join(f.dataRoot, "coach-registration.sqlite")), false);
+});
+
+test("internal registration notice pins the reviewed application, invitation and Coach ID across retries", async (t) => {
+  const f = await fixture(t, {
+    sendNotice: attempt => attempt === 1 ? { error: { message: "Synthetic interruption" } } : undefined,
+  });
+  const { current } = await f.runtime.service.createAndActivateCohort({
+    slug: "2026-11", displayName: "November 2026", password: "synthetic-shared-password", opensAt: "2026-11-01T00:00",
+    closesAt: "2026-11-30T23:59",
+  });
+  const input = {
+    requestId: randomUUID(), firstName: "Synthetic", surname: "Coach", email: "match@example.test",
+    phone: "+1 202 555 0101", linkedin: "www.linkedin.com/in/synthetic-coach/",
+    availability: JSON.stringify([{ day: "Monday", slots: [{ start: "09:00", end: "12:00" }] }]),
+  };
+  function addApplication({ email = input.email, linkedinUrl = "https://linkedin.com/in/synthetic-coach?trk=fixture", invitationCode, decision }) {
+    const record = f.runtime.database.createApplication({
+      cohortId: current.cohortId, fullName: "Synthetic Coach", email, linkedinUrl, invitationCode,
+      audioStorageKey: `2026-11/${randomUUID()}.webm`, audioMimeType: "audio/webm",
+      audioFileSize: 1, audioDurationSeconds: 0, submittedAt: "2026-11-10T10:00:00.000Z",
+    });
+    if (decision) f.runtime.database.decideApplication(record.applicationId, decision, "2026-11-11T10:00:00.000Z");
+    return record.applicationId;
+  }
+  const applicationId = addApplication({ invitationCode: "C045", decision: "pass" });
+  addApplication({ invitationCode: "C046", decision: "fail" });
+  addApplication({ invitationCode: "C047" });
+  addApplication({ invitationCode: "C048", decision: "pass", linkedinUrl: "https://www.linkedin.com/in/other-coach" });
+
+  async function submit(fields = {}) {
+    const body = new FormData();
+    for (const [key, value] of Object.entries({ ...input, ...fields })) body.append(key, value);
+    const response = await fetch(`${f.url}/api/coach-registration`, { method: "POST", headers: { Origin: PUBLIC_ORIGIN }, body });
+    return { status: response.status, body: await response.json() };
+  }
+
+  assert.equal((await submit()).status, 503, "delivery failed after synthetic account creation");
+  const [firstNotice, firstOptions] = f.emails[0];
+  assert.ok(firstNotice.text.includes(`Referral review: C045 → C9999 (application ${applicationId}).`));
+  assert.deepEqual(firstNotice.to, ["patrick@patch.app"]);
+  assert.equal(firstNotice.attachments[0].contentType, "text/vcard; charset=utf-8");
+  const profile = JSON.parse(f.backend[0][1].body);
+  assert.deepEqual(Object.keys(profile).sort(), ["availability", "email", "firstName", "linkedin", "phone", "requestId", "surname"]);
+
+  addApplication({ decision: "pass" });
+  assert.deepEqual(await submit(), { status: 200, body: { ok: true, status: "registered", coachId: "C9999" } });
+  assert.deepEqual(f.emails[1][0], firstNotice, "a newly ambiguous match cannot change the retried provider payload");
+  assert.equal(f.emails[1][1].idempotencyKey, firstOptions.idempotencyKey);
+  assert.equal(f.backend.length, 1, "a notice retry does not create another Coach account");
+  assert.equal((await submit()).status, 200);
+  assert.equal(f.emails.length, 2, "a completed request does not resend");
+
+  assert.equal((await submit({ requestId: randomUUID() })).status, 200);
+  assert.match(f.emails.at(-1)[0].text, /Referral review: Multiple passed applications/);
+  assert.doesNotMatch(f.emails.at(-1)[0].text, /C045|application [0-9a-f-]{36}/, "ambiguity never attributes a code or application");
+  assert.equal((await submit({ requestId: randomUUID(), email: "no-match@example.test" })).status, 200);
+  assert.doesNotMatch(f.emails.at(-1)[0].text, /Referral review:/, "no match is omitted");
+  addApplication({ email: "no-code@example.test", decision: "pass" });
+  assert.equal((await submit({ requestId: randomUUID(), email: "no-code@example.test" })).status, 200);
+  assert.doesNotMatch(f.emails.at(-1)[0].text, /Referral review:/, "a unique passed application may have no code");
+  addApplication({ email: "same-coach@example.test", decision: "pass", invitationCode: "C9999" });
+  assert.equal((await submit({ requestId: randomUUID(), email: "same-coach@example.test" })).status, 200);
+  assert.doesNotMatch(f.emails.at(-1)[0].text, /Referral review:/, "the newly returned Coach ID is never suggested as its own referrer");
 });

@@ -6,6 +6,7 @@ import { isIP } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 
 import { createCoachContactCard } from "./coach-registration-vcf.js";
+import { normalizeInvitationCode } from "../src/recruitment-invitation-code.js";
 
 const PHOTO_LIMIT = 1024 * 1024;
 const RECIPIENT = "patrick@patch.app";
@@ -185,6 +186,7 @@ export function createCoachRegistrationRuntime(options = {}) {
     && (!production || origin.startsWith("https://")));
   const configurationStatus = Object.freeze({ ready: configured, message: configured ? "Registration is available." : "Coach registration is temporarily unavailable. Please try again later." });
   const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const findPassedInvitation = options.findPassedInvitation;
   const now = options.now || Date.now;
   let emailClient = options.emailClient || null;
   let database = null;
@@ -201,6 +203,21 @@ export function createCoachRegistrationRuntime(options = {}) {
       coach_id TEXT, profile_id TEXT, email_provider_id TEXT,
       email_attempted_at INTEGER, completed_at INTEGER
     ) STRICT;`);
+    database.exec("BEGIN IMMEDIATE");
+    try {
+      const columns = database.prepare("PRAGMA table_info(coach_registration_receipts)").all();
+      for (const column of ["referral_application_id", "referral_invitation_code", "referral_review_state"]) {
+        if (!columns.some(({ name }) => name === column)) {
+          database.exec(`ALTER TABLE coach_registration_receipts ADD COLUMN ${column} TEXT`);
+        }
+      }
+      database.exec("COMMIT");
+    } catch (error) {
+      database.exec("ROLLBACK");
+      database.close();
+      database = null;
+      throw error;
+    }
     if (databasePath !== ":memory:") {
       for (const file of [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]) if (existsSync(file)) chmodSync(file, 0o600);
     }
@@ -213,6 +230,28 @@ export function createCoachRegistrationRuntime(options = {}) {
       emailClient = new Resend(apiKey);
     }
     return emailClient;
+  }
+
+  function recordFirstNoticeAttempt(db, profile, receipt) {
+    const attemptedAt = Number(now());
+    let candidate;
+    let reviewState = null;
+    try {
+      candidate = findPassedInvitation?.(profile);
+    } catch {
+      // Manual credit review is optional and must not block registration.
+      reviewState = "lookup_failed";
+    }
+    if (candidate?.status === "ambiguous") reviewState = "ambiguous";
+    const code = normalizeInvitationCode(candidate?.invitationCode);
+    const hasCandidate = Boolean(candidate?.applicationId && code && code !== receipt.coach_id);
+    // The private match is evidence for manual review. It cannot reserve or award credit.
+    db.prepare(`
+      UPDATE coach_registration_receipts
+      SET email_attempted_at = ?, referral_application_id = ?, referral_invitation_code = ?, referral_review_state = ?
+      WHERE request_id = ? AND email_attempted_at IS NULL
+    `).run(attemptedAt, hasCandidate ? candidate.applicationId : null, hasCandidate ? code : null, reviewState, profile.requestId);
+    return db.prepare("SELECT * FROM coach_registration_receipts WHERE request_id = ?").get(profile.requestId);
   }
 
   async function register({ profile, photo, digest }) {
@@ -250,18 +289,27 @@ export function createCoachRegistrationRuntime(options = {}) {
     }
     const card = createCoachContactCard(profile, photo);
     const availabilityText = profile.availability.map(({ day, slots }) => `${day}: ${slots.map(({ start, end }) => `${start}–${end}`).join(", ")}`).join("\n");
+    if (receipt.email_attempted_at === null) receipt = recordFirstNoticeAttempt(db, profile, receipt);
+    const referralNotice = [];
+    if (receipt.referral_application_id && receipt.referral_invitation_code) {
+      referralNotice.push(`Referral review: ${receipt.referral_invitation_code} → ${receipt.coach_id} (application ${receipt.referral_application_id}). Verify the match and qualifying join before approving credit.`);
+    } else if (receipt.referral_review_state === "ambiguous") {
+      referralNotice.push("Referral review: Multiple passed applications match these details. Check the private application records before considering credit.");
+    } else if (receipt.referral_review_state === "lookup_failed") {
+      referralNotice.push("Referral review: The application lookup was unavailable. Check the private application records before considering credit.");
+    }
     const payload = {
       from, to: [RECIPIENT], subject: "New Patch Coach registration",
       text: [
         `${profile.firstName} ${profile.surname} has created a Patch Coach account.`,
         "", `Coach ID: ${receipt.coach_id}`, `Email: ${profile.email}`, `WhatsApp number: ${profile.phone}`, `Profile: ${profile.linkedin}`,
+        ...referralNotice,
         "", "Weekly availability (Europe/London):", availabilityText,
         "", "The Apple-compatible contact card is attached. Any supplied photo is included only in that contact card, not the Patch profile.",
       ].join("\n"),
       attachments: [{ filename: card.filename, content: card.content.toString("base64"), contentType: card.contentType }],
     };
     if (replyTo) payload.replyTo = replyTo;
-    if (receipt.email_attempted_at === null) db.prepare("UPDATE coach_registration_receipts SET email_attempted_at = ? WHERE request_id = ?").run(Number(now()), profile.requestId);
     let providerId = "";
     try {
       const client = await getEmailClient();

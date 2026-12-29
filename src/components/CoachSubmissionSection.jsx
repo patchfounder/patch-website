@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import PatchAudioPlayer from './PatchAudioPlayer.jsx';
 import PatchVoiceRecorder from './PatchVoiceRecorder.jsx';
+import {
+  INVITATION_CODE_ERROR,
+  INVITATION_CODE_MAX_INPUT,
+  normalizeInvitationCode,
+} from '../recruitment-invitation-code.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -22,7 +27,7 @@ function normaliseLinkedInUrl(value) {
   return url.toString();
 }
 
-function validateApplication({ fullName, email, linkedin, recording }) {
+function validateApplication({ fullName, email, linkedin, invitationCode, recording }) {
   const errors = {};
   const trimmedName = fullName.trim();
   const trimmedEmail = email.trim().toLowerCase();
@@ -46,6 +51,11 @@ function validateApplication({ fullName, email, linkedin, recording }) {
     errors.linkedin = 'Enter a valid LinkedIn profile URL.';
   }
 
+  const normalizedCode = normalizeInvitationCode(invitationCode);
+  if (normalizedCode === null) {
+    errors.invitationCode = INVITATION_CODE_ERROR;
+  }
+
   if (!recording?.blob || recording.blob.size === 0) {
     errors.recording = 'Record a voice note before reviewing your application.';
   }
@@ -56,6 +66,7 @@ function validateApplication({ fullName, email, linkedin, recording }) {
       fullName: trimmedName,
       email: trimmedEmail,
       linkedin: normalisedLinkedIn,
+      invitationCode: normalizedCode,
     },
   };
 }
@@ -74,6 +85,7 @@ export default function CoachSubmissionSection({ onSuccess, onAccessExpired }) {
     fullName: '',
     email: '',
     linkedin: '',
+    invitationCode: '',
   });
   const [recording, setRecording] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -162,6 +174,9 @@ export default function CoachSubmissionSection({ onSuccess, onAccessExpired }) {
     body.append('fullName', formValues.fullName);
     body.append('email', formValues.email);
     body.append('linkedin', formValues.linkedin);
+    if (formValues.invitationCode) {
+      body.append('invitationCode', formValues.invitationCode);
+    }
     body.append('audio', recording.blob, recording.fileName);
     body.append('audioDurationMs', String(Math.round(recording.durationMs)));
 
@@ -181,16 +196,15 @@ export default function CoachSubmissionSection({ onSuccess, onAccessExpired }) {
     request.addEventListener('load', () => {
       requestRef.current = null;
 
+      let response = {};
+      try {
+        response = request.responseText ? JSON.parse(request.responseText) || {} : {};
+      } catch {
+        response = {};
+      }
+
       if (request.status >= 200 && request.status < 300) {
         setUploadProgress(100);
-        let response = {};
-
-        try {
-          response = request.responseText ? JSON.parse(request.responseText) : {};
-        } catch {
-          response = {};
-        }
-
         onSuccess?.({
           firstName: formValues.fullName.split(/\s+/)[0],
           email: formValues.email,
@@ -208,7 +222,9 @@ export default function CoachSubmissionSection({ onSuccess, onAccessExpired }) {
         return;
       }
 
-      setSubmitError(responseMessage(request.status));
+      setSubmitError(response.code === 'invalid_invitation_code'
+        ? INVITATION_CODE_ERROR
+        : responseMessage(request.status));
     });
 
     request.addEventListener('error', () => {
@@ -249,7 +265,7 @@ export default function CoachSubmissionSection({ onSuccess, onAccessExpired }) {
                 <span>01</span>
                 <div>
                   <h3>Your details</h3>
-                  <p>All three fields are required.</p>
+                  <p>Your name, email and LinkedIn profile are required.</p>
                 </div>
               </div>
 
@@ -329,6 +345,31 @@ export default function CoachSubmissionSection({ onSuccess, onAccessExpired }) {
                     </small>
                   )}
                 </label>
+
+                <label className="coach-field coach-field-wide" htmlFor="coach-invitation-code">
+                  <span>Invitation code (optional)</span>
+                  <input
+                    className="coach-field-input"
+                    id="coach-invitation-code"
+                    name="invitationCode"
+                    type="text"
+                    value={formValues.invitationCode}
+                    onChange={updateField('invitationCode')}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck="false"
+                    maxLength={INVITATION_CODE_MAX_INPUT}
+                    placeholder="C045"
+                    aria-invalid={Boolean(fieldErrors.invitationCode)}
+                    aria-describedby={fieldErrors.invitationCode ? 'coach-invitation-code-error' : undefined}
+                  />
+                  {fieldErrors.invitationCode && (
+                    <small id="coach-invitation-code-error" className="coach-field-error">
+                      {fieldErrors.invitationCode}
+                    </small>
+                  )}
+                </label>
               </div>
             </div>
 
@@ -389,6 +430,12 @@ export default function CoachSubmissionSection({ onSuccess, onAccessExpired }) {
                   </a>
                 </dd>
               </div>
+              {formValues.invitationCode && (
+                <div>
+                  <dt>Invitation code</dt>
+                  <dd>{formValues.invitationCode}</dd>
+                </div>
+              )}
             </dl>
 
             <div className="coach-review-audio">

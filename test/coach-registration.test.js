@@ -40,6 +40,7 @@ async function fixture(options = {}) {
   const runtime = createCoachRegistrationRuntime({
     env: { ...env, ...options.env }, databasePath: options.dataRoot ? undefined : ":memory:", dataRoot: options.dataRoot,
     now: options.now,
+    findPassedInvitation: options.findPassedInvitation,
     fetchImpl: async (...args) => { backend.push(args); return backendHandler(...args); },
     emailClient: { emails: { async send(...args) { email.push(args); return emailHandler(...args); } } },
   });
@@ -211,12 +212,39 @@ test("receipt database contains only hashes, IDs, and timestamps; no photo or ra
     const db = new DatabaseSync(path.join(dataRoot, "coach-registration.sqlite"), { readOnly: true });
     const row = db.prepare("SELECT * FROM coach_registration_receipts").get();
     db.close();
-    assert.deepEqual(Object.keys(row), ["request_id", "digest", "coach_id", "profile_id", "email_provider_id", "email_attempted_at", "completed_at"]);
+    assert.deepEqual(Object.keys(row), ["request_id", "digest", "coach_id", "profile_id", "email_provider_id", "email_attempted_at", "completed_at", "referral_application_id", "referral_invitation_code", "referral_review_state"]);
+    assert.equal(row.referral_application_id, null);
+    assert.equal(row.referral_invitation_code, null);
+    assert.equal(row.referral_review_state, null);
     assert.match(row.digest, /^[0-9a-f]{64}$/);
     assert.doesNotMatch(JSON.stringify(row), /PrivateFirstname|alex@example|900123|profile\"|89504/);
     assert.equal(statSync(path.join(dataRoot, "coach-registration.sqlite")).mode & 0o777, 0o600);
     assert.equal(readFileSync(path.join(dataRoot, "coach-registration.sqlite")).includes(Buffer.from("PrivateFirstname")), false);
   } finally { await f.close(); rmSync(dataRoot, { recursive: true, force: true }); }
+});
+
+test("a private referral lookup failure flags manual review without blocking registration or changing retries", async (t) => {
+  let lookups = 0;
+  let emailAttempts = 0;
+  const f = await fixture({
+    findPassedInvitation() {
+      lookups++;
+      if (lookups === 1) throw new Error("Synthetic private lookup error");
+      return { status: "candidate", applicationId: randomUUID(), invitationCode: "C045" };
+    },
+    emailHandler() {
+      return ++emailAttempts === 1 ? { error: { message: "Synthetic interruption" } } : { data: { id: "synthetic-notice" } };
+    },
+  });
+  t.after(() => f.close());
+  const input = details();
+  assert.equal((await f.submit(input)).status, 503);
+  assert.equal((await f.submit(input)).status, 200);
+  assert.equal(lookups, 1);
+  assert.equal(f.backend.length, 1);
+  assert.deepEqual(f.email[1][0], f.email[0][0]);
+  assert.match(f.email[1][0].text, /Referral review: The application lookup was unavailable/);
+  assert.doesNotMatch(f.email[1][0].text, /C045|Synthetic private lookup error/);
 });
 
 test("unconfigured runtime fails closed before parsing, account creation, email, or disk writes", async () => {

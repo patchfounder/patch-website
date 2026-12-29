@@ -151,6 +151,7 @@ function HistoryGroup({ title, label, items, totalCount = items.length }) {
               const id = valueFrom(application, 'id', 'applicationId', 'application_id') || index;
               const name = valueFrom(application, 'fullName', 'full_name', 'name') || 'Applicant';
               const email = valueFrom(application, 'email') || 'Email unavailable';
+              const invitationCode = valueFrom(application, 'invitationCode');
               const linkedInUrl = safeExternalUrl(
                 valueFrom(
                   application,
@@ -195,6 +196,18 @@ function HistoryGroup({ title, label, items, totalCount = items.length }) {
                         </span>
                       </dd>
                     </div>
+                    {invitationCode && (
+                      <>
+                        <div>
+                          <dt>Invitation code</dt>
+                          <dd>{invitationCode}</dd>
+                        </div>
+                        <div>
+                          <dt>Application ID</dt>
+                          <dd style={{ overflowWrap: 'anywhere' }}>{id}</dd>
+                        </div>
+                      </>
+                    )}
                   </dl>
 
                   {linkedInUrl && (
