@@ -43,6 +43,7 @@ const TERMS_PARAGRAPHS = [
   'Patch is operated by Patch App LLC.',
   'By accessing or using the Patch website, mobile applications, or related services, you agree to use the service lawfully and in accordance with these terms.',
   'Patch provides speaking, communication, and coaching-related services for legal professionals and related users.',
+  'Support Call notes. When the Wait screen mentions transcription, pressing GO means you agree to automated notes. Once both participants agree, Patch uses live transcription to summarise the discussion, decisions and next steps. Patch does not save audio or video for notes. Our providers may process the conversation in the United States. We delete the temporary transcript and the instructions used to summarise it within seven days of the call ending. Patrick keeps the summary separately for follow-up. To arrange a call without notes, contact Patrick before pressing GO.',
   'You are responsible for the information you provide when using Patch and for keeping your account details accurate and secure.',
   'You must not misuse the service, interfere with its operation, attempt to access it without authorisation, or use it in a way that infringes the rights of Patch, its users, coaches, clients, or service providers.',
   'Patch may update, change, suspend, improve, or discontinue parts of the service from time to time.',
